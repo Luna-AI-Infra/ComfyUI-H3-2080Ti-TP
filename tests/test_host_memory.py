@@ -1,0 +1,47 @@
+"""CPU-only effective-limit tests: inherited budgets can be below physical RAM."""
+import importlib.util,tempfile,unittest
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+spec=importlib.util.spec_from_file_location('host_memory',ROOT/'scripts/host_memory.py')
+M=importlib.util.module_from_spec(spec);spec.loader.exec_module(M)
+G=2**30
+
+class MemoryTests(unittest.TestCase):
+    def fixture(self,folder,membership='0::/parent/child'):
+        p=Path(folder)/'proc';c=Path(folder)/'cgroup';(p/'self').mkdir(parents=True)
+        (p/'meminfo').write_text('MemTotal: 67108864 kB\nMemAvailable: 58720256 kB\n')
+        (p/'self/cgroup').write_text(membership+'\n');c.mkdir()
+        return p,c
+
+    def test_inherited_limit_and_parent_usage(self):
+        with tempfile.TemporaryDirectory() as f:
+            p,c=self.fixture(f);(c/'parent/child').mkdir(parents=True)
+            (c/'parent/memory.max').write_text(str(4*G));(c/'parent/memory.current').write_text(str(3*G))
+            (c/'parent/child/memory.max').write_text('max')
+            r=M.inspect(p,c);self.assertEqual(r['effective_total_bytes'],4*G)
+            self.assertEqual(r['effective_available_bytes'],G)
+            with self.assertRaisesRegex(RuntimeError,'cgroup'):M.check_startup(r)
+
+    def test_unlimited_is_not_zero(self):
+        with tempfile.TemporaryDirectory() as f:
+            p,c=self.fixture(f,'0::/');(c/'memory.max').write_text('max')
+            r=M.inspect(p,c);self.assertEqual(r['effective_total_bytes'],64*G)
+            self.assertIsNone(r['cgroup_limit_bytes']);M.check_startup(r)
+
+    def test_v1_limit(self):
+        with tempfile.TemporaryDirectory() as f:
+            p,c=self.fixture(f,'4:memory:/worker');(c/'memory/worker').mkdir(parents=True)
+            (c/'memory/worker/memory.limit_in_bytes').write_text(str(12*G))
+            self.assertEqual(M.inspect(p,c)['effective_total_bytes'],12*G)
+
+    def test_namespace_root(self):
+        with tempfile.TemporaryDirectory() as f:
+            p,c=self.fixture(f);(c/'memory.max').write_text(str(6*G))
+            self.assertEqual(M.inspect(p,c)['effective_total_bytes'],6*G)
+
+    def test_no_escape(self):
+        with tempfile.TemporaryDirectory() as f:
+            p,c=self.fixture(f,'0::/../../unrelated')
+            self.assertIsNone(M.inspect(p,c)['cgroup_limit_bytes'])
+
+if __name__=='__main__':unittest.main()

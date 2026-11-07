@@ -10,6 +10,8 @@ This report documents an experimental ComfyUI implementation for MiniMax H3 on t
 
 ## 1. Scope and contributions
 
+Host-memory diagnostic update (7 November 2026): a CPU-only E103 load reproduced a 4GiB cgroup OOM kill. Physical RAM, inherited service limits, model storage and retained CPU packs must be distinguished; see [host-memory diagnosis](../HOST_MEMORY.md). The launcher's 8GiB rejection floor is not a complete-generation memory requirement or a 64GB validation. Historical performance measurements below are unchanged.
+
 The objective is practical execution on an older dual-socket DDR3 host with limited per-GPU memory. The contribution is a set of integrated engineering changes and documented trade-offs, rather than a new video model or a claim of state-of-the-art inference speed.
 
 - A dedicated two-GPU H3 runtime with integer linear layers, chunked peer exchange and bounded grouped weight residency.

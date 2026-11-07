@@ -1,0 +1,42 @@
+# Host memory and launcher limits
+
+The default performance workflow retains CPU copies in addition to model files:
+approximately 14.4GiB of Qwen packs, 31.9GiB of backbone packs and decoder packs,
+plus original model objects, temporary conversions and activations. The exact
+peak depends on task, precision, cache lifecycle and the ComfyUI version.
+Checkpoint file sizes and a large host's loss of MemAvailable are not a measured
+minimum RAM requirement. The conservative preset is not a low-host-memory mode.
+
+## Check the effective budget first
+
+`python scripts/doctor.py --comfyui ../..` reports physical memory, available
+memory and inherited Linux cgroup limits. A process can see a 64GB host while
+its service or container permits only 4GiB. Inspect the minimum limit through
+the ancestor hierarchy, not just the leaf group's `memory.max`.
+
+The launcher prints this report before importing PyTorch and rejects an
+effective budget below 8GiB. This is a startup guard for clearly undersized
+scopes, not a claim that 8GiB or any larger amount can run a complete H3 job.
+The E103 CPU-only VAE load reproduced a 4GiB, no-swap cgroup OOM kill; the
+user's installation report also recorded a 4GiB service scope.
+
+Launch through a service/container configured with the intended budget, then
+check again from the actual ComfyUI process. `subprocess.Popen` and
+`start_new_session=True` do not themselves escape an inherited cgroup. Do not
+remove system-wide limits or disable the OOM killer.
+
+## Why common workarounds may not work
+
+- Disabling RAM preload does not disable Qwen/backbone/VAE CPU packing.
+- `packed_cache=false` disables reuse across requests, not construction of the
+  full CPU pack for this request. It also changes ownership/pinning policy.
+- More GPU groups primarily change GPU slots, not the full CPU-master size.
+- Smaller frames reduce activation memory, but do not shrink model weights.
+- Swap can avoid some anonymous-memory kills at substantial cost; it is not
+  extra physical RAM and cannot establish a matched performance baseline.
+
+For a host OOM, preserve the exit status, cgroup `memory.events`, service journal
+and stage. Exit 137 alone proves SIGKILL, not necessarily an OOM. Distinguish
+`oom-kill` from CUDA OOM, allocator retries and a monitor that terminated a job.
+
+Reference: [Linux cgroup v2 memory controller](https://docs.kernel.org/admin-guide/cgroup-v2.html).

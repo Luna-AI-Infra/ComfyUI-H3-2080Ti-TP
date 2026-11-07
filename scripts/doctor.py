@@ -8,6 +8,7 @@ import platform
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'scripts'))
 
 
 def main():
@@ -15,6 +16,8 @@ def main():
     ap.add_argument('--comfyui', type=Path)
     args = ap.parse_args()
     out = dict(python=platform.python_version(), platform=platform.system(), packages={}, native_kernels={})
+    from host_memory import inspect
+    out['host_memory'] = inspect()
     for name in ('torch', 'comfy-kitchen', 'comfy-aimdo', 'gguf', 'comfyui-frontend-package'):
         try:
             out['packages'][name] = importlib.metadata.version(name)

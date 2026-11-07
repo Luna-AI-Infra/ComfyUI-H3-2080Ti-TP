@@ -6,6 +6,8 @@ from pathlib import Path
 import runpy
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
@@ -25,6 +27,10 @@ def main():
     root = args.comfyui.resolve()
     if not (root / 'main.py').is_file():
         raise ValueError('--comfyui must point to a ComfyUI checkout')
+    from host_memory import inspect, check_startup
+    memory = inspect()
+    print('[H3 host memory] ' + json.dumps(memory), flush=True)
+    check_startup(memory)
     os.chdir(root)
     sys.path.insert(0, str(root))
     # ComfyUI imports can parse argv during RAM-loader installation.
