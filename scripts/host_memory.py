@@ -68,6 +68,20 @@ def inspect(proc=Path('/proc'), cgroups=Path('/sys/fs/cgroup')):
                 cgroup_source=source)
 
 
+def select_pack_storage(report, requested):
+    """Startup heuristic, not a workflow memory guarantee; never retry an OOM."""
+    if requested not in ('pinned', 'disk', 'auto'):
+        raise ValueError('H3_HOST_PACK_STORAGE must be pinned, disk or auto')
+    if requested != 'auto':
+        return requested
+    total = report.get('effective_total_bytes')
+    available = report.get('effective_available_bytes')
+    # Leave headroom beyond the observed 64GiB preparation failure. Unknown
+    # budgets take the capacity path instead of assuming unlimited memory.
+    return ('pinned' if total is not None and available is not None
+            and total >= 96 * 2**30 and available >= 80 * 2**30 else 'disk')
+
+
 def check_startup(report):
     cap = report['effective_total_bytes']
     if cap is not None and cap < 8 * 2**30:

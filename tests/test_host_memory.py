@@ -7,6 +7,15 @@ M=importlib.util.module_from_spec(spec);spec.loader.exec_module(M)
 G=2**30
 
 class MemoryTests(unittest.TestCase):
+    def test_auto_capacity_policy(self):
+        for total, available, expected in [(64,56,'disk'),(256,70,'disk'),(96,80,'pinned'),(256,200,'pinned'),(None,None,'disk')]:
+            report=dict(effective_total_bytes=None if total is None else total*G,
+                        effective_available_bytes=None if available is None else available*G)
+            self.assertEqual(M.select_pack_storage(report,'auto'),expected)
+            self.assertEqual(M.select_pack_storage(report,'pinned'),'pinned')
+            self.assertEqual(M.select_pack_storage(report,'disk'),'disk')
+        with self.assertRaises(ValueError):M.select_pack_storage({},'invalid')
+
     def fixture(self,folder,membership='0::/parent/child'):
         p=Path(folder)/'proc';c=Path(folder)/'cgroup';(p/'self').mkdir(parents=True)
         (p/'meminfo').write_text('MemTotal: 67108864 kB\nMemAvailable: 58720256 kB\n')

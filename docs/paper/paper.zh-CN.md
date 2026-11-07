@@ -199,3 +199,10 @@ E75未解锁Ref2VA请求223.048秒；另一次探索性硬件状态下冷观测2
 E52实现eb7ab3c；E57实现1d1a3ba；E60记录源码bb1fd3c，canonical实现b1c39d2；E75运行时4369debd。公开源码采用全新Git历史，不分发私人历史提交邮箱。实验ID把表格、图和docs/experiments中的脱敏报告关联起来。
 
 E103 另在64GiB、无swap限制下复现了第二rank准备阶段的OOM。磁盘方案在56GiB、无swap下完成真实模型CPU准备，16组抽选字段逐值一致。测试沿用已有H3 GGUF兼容补丁，未运行GPU推理，也不等于物理64GB机器完整生成验收。检查结束后的解释器退出阶段有3条被忽略的ModelPatcher析构异常。见[验证数据](../validation/E103-host-memory.json)。
+
+
+新增显式自适应启动配置 `configs/performance-auto-memory.json`，需指定Linux SSD目录 `H3_HOST_PACK_DIR`。
+有效总额度至少96GiB、当前有效可用至少80GiB时选pinned，否则选disk并禁用原始权重pinning；未知额度也选disk。
+这两个值是保守策略阈值，不是实测最低内存。缺目录、不支持的平台或RAM预载组合会明确拒绝。
+它只在启动时选择，不是运行中迁移，不会在OOM后重试，不改变精度；后续其他任务挤占内存仍可能OOM。
+CPU策略边界测试已覆盖，自动配置完整GPU生成未验收；原默认速度配置不变。

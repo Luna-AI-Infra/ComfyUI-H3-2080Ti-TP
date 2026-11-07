@@ -27,13 +27,18 @@ def main():
     root = args.comfyui.resolve()
     if not (root / 'main.py').is_file():
         raise ValueError('--comfyui must point to a ComfyUI checkout')
-    from host_memory import inspect, check_startup
+    from host_memory import inspect, check_startup, select_pack_storage
     memory = inspect()
     print('[H3 host memory] ' + json.dumps(memory), flush=True)
     check_startup(memory)
-    pack_mode = os.environ.get('H3_HOST_PACK_STORAGE', 'pinned')
-    if pack_mode not in ('pinned', 'disk'):
-        raise ValueError('H3_HOST_PACK_STORAGE must be pinned or disk')
+    requested = os.environ.get('H3_HOST_PACK_STORAGE', 'pinned')
+    pack_mode = select_pack_storage(memory, requested)
+    os.environ['H3_HOST_PACK_STORAGE'] = pack_mode
+    print('[H3 host packs] requested=%s selected=%s (startup policy, not a capacity guarantee)' % (requested, pack_mode), flush=True)
+    if requested == 'auto' and pack_mode == 'disk':
+        config.setdefault('comfyui_args', [])
+        if '--disable-pinned-memory' not in config['comfyui_args'] + remaining:
+            config['comfyui_args'].append('--disable-pinned-memory')
     if pack_mode == 'disk':
         if sys.platform != 'linux':
             raise ValueError('Disk host packs currently require Linux')

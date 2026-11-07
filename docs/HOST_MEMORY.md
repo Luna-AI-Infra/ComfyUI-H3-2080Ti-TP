@@ -86,3 +86,17 @@ Anonymous memory at the rank-0 ready point fell from about 57.69GiB to 22.91GiB.
 This is not total RAM usage: reclaimable file pages still filled the 56GiB budget.
 The successful transient service was garbage-collected after exit; post-exit
 default/infinite unit properties are not the active run limits.
+
+
+Opt-in startup memory policy: use `configs/performance-auto-memory.json` with
+`H3_HOST_PACK_DIR` set to an explicit Linux scratch directory. Before importing
+Torch, the launcher chooses pinned packs only when the effective total budget
+is at least 96GiB and current effective available memory at least 80GiB;
+otherwise it selects disk packs and disables original-weight pinning.
+These are conservative policy thresholds, not measured minimum RAM requirements.
+Unknown budgets select disk. Missing scratch, unsupported platform, or RAM preload
+fails clearly; there is no silent fallback, OOM retry, live migration or GPU
+precision change. The decision is made once at startup; later memory pressure
+can still cause OOM. Launch without this preset to restore the pinned default.
+CPU policy tests cover constrained/unknown budgets and threshold boundaries;
+the auto launcher has not completed full GPU generation validation.
