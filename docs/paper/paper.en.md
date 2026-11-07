@@ -12,7 +12,7 @@ This report documents an experimental ComfyUI implementation for MiniMax H3 on t
 
 Host-memory diagnostic update (7 November 2026): a CPU-only E103 load reproduced a 4GiB cgroup OOM kill. Physical RAM, inherited service limits, model storage and retained CPU packs must be distinguished; see [host-memory diagnosis](../HOST_MEMORY.md). The launcher's 8GiB rejection floor is not a complete-generation memory requirement or a 64GB validation. Historical performance measurements below are unchanged.
 
-An opt-in disk-backed pack implementation now preserves packed tensor storage values while allowing file-page reclamation. CPU layout/lifetime checks passed; real-model capacity validation is separate and still in progress. It is a storage/scheduling change, not a new precision policy or a measured speed improvement. The pinned speed preset remains the default.
+An opt-in disk-backed pack implementation now preserves packed tensor storage values while allowing file-page reclamation. CPU layout/lifetime checks passed; real-model CPU preparation validation has completed; see the scope update below. It is a storage/scheduling change, not a new precision policy or a measured speed improvement. The pinned speed preset remains the default.
 
 The objective is practical execution on an older dual-socket DDR3 host with limited per-GPU memory. The contribution is a set of integrated engineering changes and documented trade-offs, rather than a new video model or a claim of state-of-the-art inference speed.
 
@@ -197,3 +197,5 @@ The strongest direct observations are successful low-memory TP2 generation, elim
 - [8] This release: https://github.com/Luna-AI-Infra/ComfyUI-H3-2080Ti-TP
 
 E52 implementation eb7ab3c; E57 implementation 1d1a3ba; E60 recorded source bb1fd3c above canonical implementation b1c39d2; E75 runtime 4369debd. The public source export starts fresh Git history and does not redistribute private historical commit/email metadata. The experiment IDs link the tables and figures to the sanitized reports included in docs/experiments.
+
+E103 also reproduced an OOM kill during rank-1 CPU preparation under a 64GiB/no-swap limit. The disk candidate completed real-model CPU preparation under 56GiB/no swap and passed 16 selected-field exact checks. This used the existing native-H3 GGUF compatibility patch; it did not run GPU inference or validate a physical 64GB machine. Three ignored ModelPatcher destructor exceptions occurred at interpreter shutdown after the checks. See [validation evidence](../validation/E103-host-memory.json).

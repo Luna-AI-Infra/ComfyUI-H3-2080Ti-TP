@@ -54,7 +54,7 @@ the pinned mode do not apply.
 On Linux, select an explicit scratch directory with substantial free space:
 
 ```bash
-H3_HOST_PACK_DIR=./h3-host-packs python scripts/launch_comfyui.py \
+H3_HOST_PACK_DIR=~/.cache/h3-host-packs python scripts/launch_comfyui.py \
   --comfyui ../.. --config configs/performance-disk-packs.json -- --port 8189
 ```
 
@@ -64,6 +64,8 @@ does not change the TP direct-peer requirement. Disk allocations require the
 next pack's size plus 2GiB free space; this is not a reservation for the entire
 run. Allow roughly 60GiB for host packs, with additional headroom for other
 files. Slower/network-backed storage particularly penalizes first-time packing.
+Keep scratch files outside source checkouts. Relative scratch paths are
+resolved from the ComfyUI root after the launcher changes directory.
 
 Each file belongs to the current process and is not a persistent cache to share
 between servers. Normal tensor/cache destruction removes it only after views
@@ -72,7 +74,15 @@ only its `h3-host-pack-*.bin` files in the selected scratch directory, and clean
 those deliberately. Do not remove model weights or files of another process.
 
 CPU tests verify canonical packed bytes, padding, mapping flushes and view
-lifetimes. A real-model limited-memory preparation check is in progress; this
-does not yet establish complete-generation capacity, GPU parity or performance.
+lifetimes. Real-model CPU preparation completed under 56GiB/no swap, with 16 selected-field
+exact checks; the public baseline was killed during rank-1 preparation at 64GiB.
+This does not establish complete-generation capacity, GPU parity or performance.
 Rollback is to stop the experimental server, select `configs/performance.json`,
 remove the two host-pack variables and restart. The default preset is unchanged.
+
+E103 also reproduced an OOM kill during rank-1 CPU preparation under a 64GiB/no-swap limit. The disk candidate completed real-model CPU preparation under 56GiB/no swap and passed 16 selected-field exact checks. This used the existing native-H3 GGUF compatibility patch; it did not run GPU inference or validate a physical 64GB machine. Three ignored ModelPatcher destructor exceptions occurred at interpreter shutdown after the checks. See [validation evidence](validation/E103-host-memory.json).
+
+Anonymous memory at the rank-0 ready point fell from about 57.69GiB to 22.91GiB.
+This is not total RAM usage: reclaimable file pages still filled the 56GiB budget.
+The successful transient service was garbage-collected after exit; post-exit
+default/infinite unit properties are not the active run limits.

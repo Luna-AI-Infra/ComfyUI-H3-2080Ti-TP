@@ -164,3 +164,5 @@ Three concurrently submitted lightweight control jobs passed queue testing. E60 
 - [Upstream attribution](docs/ATTRIBUTION.md), [LICENSE](LICENSE), [NOTICE](NOTICE)
 
 This repository preserves upstream attribution but starts a new public Git history so private developer paths and author-email history are not published. Selected reports are redacted exports, not byte-identical raw logs. Models are distributed by their respective authors under their own terms and are not bundled here.
+
+E103 also reproduced an OOM kill during rank-1 CPU preparation under a 64GiB/no-swap limit. The disk candidate completed real-model CPU preparation under 56GiB/no swap and passed 16 selected-field exact checks. This used the existing native-H3 GGUF compatibility patch; it did not run GPU inference or validate a physical 64GB machine. Three ignored ModelPatcher destructor exceptions occurred at interpreter shutdown after the checks. See [validation evidence](docs/validation/E103-host-memory.json).

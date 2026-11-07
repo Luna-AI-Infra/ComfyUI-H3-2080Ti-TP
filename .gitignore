@@ -13,5 +13,6 @@ third_party/
 kernels/build/
 local-config.json
 *ram-report*.json
+h3-host-pack-*.bin
 *.log
 .DS_Store

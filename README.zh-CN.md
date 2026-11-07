@@ -164,3 +164,5 @@ FL2VA与Ref2VA对应不同任务；权重存储精度、计算精度和累加精
 - [上游来源说明](docs/ATTRIBUTION.md)、[LICENSE](LICENSE)、[NOTICE](NOTICE)
 
 公开仓库保留上游来源，但使用新的Git历史，避免带入私人路径和历史个人邮箱。精选报告是脱敏导出，不等同原始日志逐字节副本。模型由各作者按其自身条款提供，本仓库不分发权重。
+
+E103 另在64GiB、无swap限制下复现了第二rank准备阶段的OOM。磁盘方案在56GiB、无swap下完成真实模型CPU准备，16组抽选字段逐值一致。测试沿用已有H3 GGUF兼容补丁，未运行GPU推理，也不等于物理64GB机器完整生成验收。检查结束后的解释器退出阶段有3条被忽略的ModelPatcher析构异常。见[验证数据](docs/validation/E103-host-memory.json)。

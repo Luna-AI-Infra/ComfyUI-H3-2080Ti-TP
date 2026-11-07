@@ -1,0 +1,44 @@
+{
+  "public_parent": "cc33d6d",
+  "startup_commit": "fcae6a6",
+  "pack_commit": "a0de654",
+  "cuda_initialized": false,
+  "gpu_end_to_end_validated": false,
+  "physical_64GB_validated": false,
+  "cpu_scope": "CPU model and pack preparation only, pin-to-pageable diagnostic override; not physical64GB or full GPU inference. Candidate checks selected real backbone/Qwen/VAE fields.",
+  "gguf_prerequisite": "373048b plus existing native-H3 loader compatibility patch",
+  "cases": {
+    "cpu-4g-attempt1": {
+      "sampled_peak_cgroup_GiB": 3.9999923706054688,
+      "sampled_peak_anonymous_GiB": 3.8709144592285156,
+      "oom_kill": true,
+      "configured_limit": "MemoryMax=4G",
+      "peak_swap_bytes": 0,
+      "shutdown_ignored_exceptions": 0,
+      "post_exit_unit_garbage_collected": false,
+      "matched_rank0_anon_GiB": null
+    },
+    "cpu-64g-attempt1": {
+      "sampled_peak_cgroup_GiB": 64.0,
+      "sampled_peak_anonymous_GiB": 62.909210205078125,
+      "oom_kill": true,
+      "configured_limit": "MemoryMax=64G",
+      "peak_swap_bytes": 0,
+      "shutdown_ignored_exceptions": 0,
+      "post_exit_unit_garbage_collected": false,
+      "matched_rank0_anon_GiB": 57.69033432006836
+    },
+    "cpu-56g-disk-attempt1": {
+      "sampled_peak_cgroup_GiB": 56.0,
+      "sampled_peak_anonymous_GiB": 23.941246032714844,
+      "oom_kill": false,
+      "configured_limit": "MemoryMax=56G",
+      "peak_swap_bytes": 0,
+      "shutdown_ignored_exceptions": 3,
+      "post_exit_unit_garbage_collected": true,
+      "matched_rank0_anon_GiB": 22.908287048339844
+    }
+  },
+  "selected_real_field_checks": 16,
+  "all_selected_fields_equal": true
+}
