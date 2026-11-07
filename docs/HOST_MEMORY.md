@@ -40,3 +40,39 @@ and stage. Exit 137 alone proves SIGKILL, not necessarily an OOM. Distinguish
 `oom-kill` from CUDA OOM, allocator retries and a monitor that terminated a job.
 
 Reference: [Linux cgroup v2 memory controller](https://docs.kernel.org/admin-guide/cgroup-v2.html).
+
+## Experimental disk-backed host packs
+
+`H3_HOST_PACK_STORAGE=pinned` remains the unchanged speed default. Explicit
+`disk` mode stores backbone, Qwen and staged VAE packs in writable shared file
+mappings. Completed pack ranges are flushed, allowing the kernel to reclaim
+clean file pages instead of retaining all pack bytes in anonymous/pinned RAM.
+Weights, quantization, layout and arithmetic policies are unchanged. Pageable
+transfers and storage I/O can make this mode much slower; speed records from
+the pinned mode do not apply.
+
+On Linux, select an explicit scratch directory with substantial free space:
+
+```bash
+H3_HOST_PACK_DIR=./h3-host-packs python scripts/launch_comfyui.py \
+  --comfyui ../.. --config configs/performance-disk-packs.json -- --port 8189
+```
+
+The graph's performance settings remain explicit and unchanged. The preset
+disables ComfyUI's pinning of original weights and refuses RAM preload. It
+does not change the TP direct-peer requirement. Disk allocations require the
+next pack's size plus 2GiB free space; this is not a reservation for the entire
+run. Allow roughly 60GiB for host packs, with additional headroom for other
+files. Slower/network-backed storage particularly penalizes first-time packing.
+
+Each file belongs to the current process and is not a persistent cache to share
+between servers. Normal tensor/cache destruction removes it only after views
+are released. A SIGKILL/OOM can leave files: stop the affected server, identify
+only its `h3-host-pack-*.bin` files in the selected scratch directory, and clean
+those deliberately. Do not remove model weights or files of another process.
+
+CPU tests verify canonical packed bytes, padding, mapping flushes and view
+lifetimes. A real-model limited-memory preparation check is in progress; this
+does not yet establish complete-generation capacity, GPU parity or performance.
+Rollback is to stop the experimental server, select `configs/performance.json`,
+remove the two host-pack variables and restart. The default preset is unchanged.

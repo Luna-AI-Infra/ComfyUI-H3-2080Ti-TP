@@ -3,6 +3,7 @@ import argparse
 import importlib.metadata
 import importlib.util
 import json
+import os
 from pathlib import Path
 import platform
 import sys
@@ -18,6 +19,8 @@ def main():
     out = dict(python=platform.python_version(), platform=platform.system(), packages={}, native_kernels={})
     from host_memory import inspect
     out['host_memory'] = inspect()
+    out['host_pack_storage'] = os.environ.get('H3_HOST_PACK_STORAGE', 'pinned')
+    out['host_pack_directory_configured'] = bool(os.environ.get('H3_HOST_PACK_DIR'))
     for name in ('torch', 'comfy-kitchen', 'comfy-aimdo', 'gguf', 'comfyui-frontend-package'):
         try:
             out['packages'][name] = importlib.metadata.version(name)

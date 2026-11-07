@@ -40,6 +40,8 @@ The portable launcher disables global TF32, FP16 reduced-precision reduction and
 
 ## Presets
 
+- `configs/performance-disk-packs.json`: experimental Linux host-memory mode with the same precision settings as performance, file-backed CPU packs and original-weight pinning disabled. Requires an explicit `H3_HOST_PACK_DIR`; no RAM preload. It changes storage/scheduling and may be much slower. CPU preparation validation is separate from full GPU generation; see [host memory](HOST_MEMORY.md).
+
 - `configs/conservative.json`: vendor FC2, fusion off, Kitchen plan baseline/shared-KV off, local VAE FFN FP32 accumulation, main internal output original. Change the graph's attention/precision options explicitly if you need a different quality control.
 - `configs/performance.json`: **launcher default when `--config` is omitted**, containing the explicit environment portion of the performance experiments. Use matching `workflows/api` for graph settings. Does not enable RAM preload. The file is resolved from the installed plugin, not from the working directory.
 - `configs/performance-ram-ref2va.json`: performance settings plus the five Ref2VA weights. Requires Linux memlock capacity and substantial spare RAM. Original E75 used the same math, but the public launcher itself has not yet completed an E75-sized end-to-end rerun.

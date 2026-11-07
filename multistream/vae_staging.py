@@ -11,6 +11,7 @@ from .vae_tp import VAEBlockShard,VAETensorParallel
 from .vae_precision import DEFAULT_MODE, TP_MODES, TOOLTIP, model_dtype, engine_kwargs, cast_shard_weights
 from .profile_e35 import scope,copy_span
 from .log import log
+from .host_pack import allocate, flush
 
 POOL=concurrent.futures.ThreadPoolExecutor(1,thread_name_prefix='h3-vae-cpu-pack')
 ENTRIES={};LOCK=threading.RLock()
@@ -36,12 +37,13 @@ class Pack:
         for name,t in boundary:
             offset=(offset+255)//256*256;size=t.numel()*t.element_size()
             self.boundary_layout.append((name,offset,size,t.dtype,tuple(t.shape)));offset+=size
-        self.host=torch.empty(offset,dtype=torch.uint8,pin_memory=True)
+        self.host=allocate(offset)
         for i,name,start,size,dtype,shape in self.layout:
             self.host[start:start+size].view(dtype).view(shape).copy_(getattr(blocks[i],name))
             setattr(self.templates[i],name,None)
         tensors=dict(boundary)
         for name,start,size,dtype,shape in self.boundary_layout:self.host[start:start+size].view(dtype).view(shape).copy_(tensors[name])
+        flush(self.host)
     def bind(self,buffer):
         blocks=[copy.copy(b) for b in self.templates]
         for i,name,start,size,dtype,shape in self.layout:setattr(blocks[i],name,buffer[start:start+size].view(dtype).view(shape))

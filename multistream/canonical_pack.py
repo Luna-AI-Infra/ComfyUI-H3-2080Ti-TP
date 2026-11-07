@@ -1,6 +1,7 @@
 """Immutable, per-rank CPU master; regrouping changes views, never weight bytes."""
 import torch
 from .tp_residency import skeleton, tensor_fields, assign, PackedGroup
+from .host_pack import allocate, zero_storage, flush
 
 class CanonicalPack:
     def __init__(self, count, make_block, pin_memory=True):
@@ -18,9 +19,9 @@ class CanonicalPack:
             offset=(offset+255)//256*256
             self.boundaries.append(offset);self.templates.append(template)
             del block
-        self.host=torch.empty(offset,dtype=torch.uint8,pin_memory=pin_memory)
+        self.host=allocate(offset,pin_memory=pin_memory)
         # Initialize padding as well, so whole-buffer hashes are deterministic.
-        self.host.zero_()
+        zero_storage(self.host)
         self.by_block=[[] for _ in range(count)]
         for item in self.layout:self.by_block[item[0]].append(item)
         for i in range(count):
@@ -30,6 +31,7 @@ class CanonicalPack:
                 if (owner,field,t.dtype,tuple(t.shape))!=(o,f,dtype,shape):raise ValueError('Block layout changed while packing')
                 self.host[start:start+size].view(dtype).view(shape).copy_(t)
             del fields,block
+            flush(self.host,self.boundaries[i],self.boundaries[i+1])
 
     def groups(self, ranges):
         cursor=0;result=[]

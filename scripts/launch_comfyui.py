@@ -31,6 +31,18 @@ def main():
     memory = inspect()
     print('[H3 host memory] ' + json.dumps(memory), flush=True)
     check_startup(memory)
+    pack_mode = os.environ.get('H3_HOST_PACK_STORAGE', 'pinned')
+    if pack_mode not in ('pinned', 'disk'):
+        raise ValueError('H3_HOST_PACK_STORAGE must be pinned or disk')
+    if pack_mode == 'disk':
+        if sys.platform != 'linux':
+            raise ValueError('Disk host packs currently require Linux')
+        if not os.environ.get('H3_HOST_PACK_DIR'):
+            raise ValueError('Disk packs require explicit H3_HOST_PACK_DIR')
+        if config.get('ram_weights'):
+            raise ValueError('Disk-pack memory mode cannot be combined with RAM weight preload')
+        if '--disable-pinned-memory' not in config.get('comfyui_args', []) + remaining:
+            raise ValueError('Disk-pack memory mode requires --disable-pinned-memory for original weights')
     os.chdir(root)
     sys.path.insert(0, str(root))
     # ComfyUI imports can parse argv during RAM-loader installation.

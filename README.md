@@ -31,6 +31,8 @@ This experimental custom-node pack builds on [Comfy-H3-MultiStream](https://gith
 
 **Host-memory capacity matters.** The speed workflow retains CPU packs even without RAM preload; checkpoint sizes are not its RAM requirement. The launcher now reports physical and inherited cgroup budgets before loading weights. A 4GiB scope was reproduced killing a CPU VAE load. See [host-memory diagnosis](docs/HOST_MEMORY.md); 64GB complete-generation support is not established by this check.
 
+An explicit experimental `performance-disk-packs.json` preset moves host packs into reclaimable disk mappings without changing precision. It requires a scratch directory and trades speed for host-memory capacity; the default performance preset stays pinned. See its validation scope and rollback in the host-memory guide.
+
 - **TP2 for the H3 transformer:** INT8 ConvRot linear layers, direct event-driven GPU-to-GPU exchange, chunked activation communication, and grouped double-buffered weight streaming.
 - **Reuse instead of repacking:** immutable canonical CPU packs survive changes in token count; `auto_tokens` chooses bounded GPU groups/slots. This helps repeated jobs with different video lengths.
 - **Faster conditioning:** Qwen H3 GGUF CPU streaming/TP2, plus a separate reference-encoder DP node for eligible multi-reference inputs.

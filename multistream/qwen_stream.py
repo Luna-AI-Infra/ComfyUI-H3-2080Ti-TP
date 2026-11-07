@@ -8,6 +8,7 @@ import torch
 import comfy.model_management as mm
 from .log import log
 from . import profile_e35
+from .host_pack import allocate, flush
 
 LOCK=threading.RLock();CACHE=None;MISSING=object()
 
@@ -44,10 +45,11 @@ class Pack:
             assert spec.cpu.device.type=='cpu'
             offset=(offset+255)//256*256;size=spec.cpu.numel()*spec.cpu.element_size()
             self.layout.append((name,spec,offset,size));offset+=size
-        self.host=torch.empty(offset,dtype=torch.uint8,pin_memory=True)
+        self.host=allocate(offset)
         for name,spec,start,size in self.layout:
             self.host[start:start+size].view(spec.dtype).reshape(spec.raw_shape).copy_(spec.cpu)
             spec.cpu=None
+        flush(self.host)
     def bind(self,buffer):
         return {name:spec.wrap(buffer[start:start+size].view(spec.dtype).reshape(spec.raw_shape)) for name,spec,start,size in self.layout}
 

@@ -22,6 +22,35 @@ def script(name):
 
 
 class SetupTests(unittest.TestCase):
+    def test_disk_preset_requires_directory_before_torch(self):
+        launcher = script('launch_comfyui')
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'main.py').write_text('# fixture')
+            config = root / 'config.json'
+            config.write_text(json.dumps({'environment': {'H3_HOST_PACK_STORAGE': 'disk'},
+                                          'comfyui_args': ['--disable-pinned-memory']}))
+            with patch.dict(os.environ):
+                os.environ.pop('H3_HOST_PACK_DIR', None)
+                with patch.object(sys, 'platform', 'linux'), patch.object(sys, 'argv',
+                        ['launcher', '--comfyui', folder, '--config', str(config)]):
+                    with self.assertRaisesRegex(ValueError, 'H3_HOST_PACK_DIR'):
+                        launcher.main()
+
+    def test_disk_preset_rejects_ram_preload(self):
+        launcher = script('launch_comfyui')
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'main.py').write_text('# fixture')
+            config = root / 'config.json'
+            config.write_text(json.dumps({'environment': {'H3_HOST_PACK_STORAGE': 'disk'},
+                'comfyui_args': ['--disable-pinned-memory'], 'ram_weights': {'paths': []}}))
+            with patch.dict(os.environ, {'H3_HOST_PACK_DIR': folder}):
+                with patch.object(sys, 'platform', 'linux'), patch.object(sys, 'argv',
+                        ['launcher', '--comfyui', folder, '--config', str(config)]):
+                    with self.assertRaisesRegex(ValueError, 'RAM weight preload'):
+                        launcher.main()
+
     def test_prebuilt_rejects_tampered_archive(self):
         installer = script('install_prebuilt')
         with tempfile.TemporaryDirectory() as folder:

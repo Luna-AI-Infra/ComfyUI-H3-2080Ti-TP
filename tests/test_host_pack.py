@@ -1,0 +1,50 @@
+"""CPU byte parity, padding and mapping lifetimes; no CUDA initialization."""
+import gc,importlib,os,sys,tempfile,types,unittest
+from pathlib import Path
+from unittest.mock import patch
+try:import torch
+except ImportError:torch=None
+ROOT=Path(__file__).resolve().parents[1]
+
+@unittest.skipIf(torch is None or sys.platform!='linux','Torch/Linux CPU test')
+class HostPackTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        p=types.ModuleType('host_pack_test');p.__path__=[str(ROOT/'multistream')];sys.modules[p.__name__]=p
+        cls.H=importlib.import_module('host_pack_test.host_pack')
+        cls.C=importlib.import_module('host_pack_test.canonical_pack').CanonicalPack
+
+    def test_values_flush_and_view_lifetime(self):
+        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'disk','H3_HOST_PACK_DIR':folder}):
+            x=self.H.allocate(8192);self.H.zero_storage(x);self.assertTrue(bool((x==0).all()))
+            x[255:512]=17;self.H.flush(x,255,512)
+            file=next(Path(folder).glob('*.bin'));self.assertEqual(file.read_bytes()[255:512],bytes([17])*257)
+            view=x[255:512];del x;gc.collect()
+            self.assertTrue(file.exists());self.assertTrue(bool((view==17).all()))
+            del view;gc.collect();self.assertFalse(file.exists())
+        self.assertFalse(torch.cuda.is_initialized())
+
+    def test_canonical_padding_and_fields_match(self):
+        def make(i):
+            linear=lambda:types.SimpleNamespace(weight=torch.arange(15,dtype=torch.int8).reshape(3,5)+i,scale=torch.tensor([.5]),bias=torch.arange(3,dtype=torch.float32),lora_down=None,lora_up=None)
+            return types.SimpleNamespace(**{n:linear() for n in ('qkv','out','fc1','fc2','adaln')},**{n:torch.arange(3,dtype=torch.float32)+i for n in ('n1','n2','qn','kn')})
+        with patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'pinned'}):reference=self.C(2,make,pin_memory=False)
+        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'disk','H3_HOST_PACK_DIR':folder}):
+            actual=self.C(2,make);self.assertTrue(torch.equal(reference.host,actual.host))
+            group=actual.groups([(0,2)])[0];bound=group.bind(group.host)
+            self.assertTrue(torch.equal(bound[1].fc1.weight,make(1).fc1.weight))
+            del actual,group,bound;gc.collect();self.assertFalse(list(Path(folder).iterdir()))
+
+    def test_requires_explicit_directory_and_space(self):
+        with patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'disk'},clear=True):
+            with self.assertRaisesRegex(ValueError,'H3_HOST_PACK_DIR'):self.H.allocate(32)
+        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'disk','H3_HOST_PACK_DIR':folder}):
+            with patch.object(self.H.shutil,'disk_usage',return_value=types.SimpleNamespace(free=0)):
+                with self.assertRaisesRegex(RuntimeError,'space'):self.H.allocate(32)
+            self.assertFalse(list(Path(folder).iterdir()))
+
+    def test_unknown_mode_rejected(self):
+        with patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'typo'}):
+            with self.assertRaises(ValueError):self.H.allocate(32)
+
+if __name__=='__main__':unittest.main()

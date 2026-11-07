@@ -2,6 +2,7 @@
 """Packed pinned CPU masters and two GPU slots for three TP block groups."""
 import copy
 import torch
+from .host_pack import allocate, flush
 
 
 def tensor_fields(block):
@@ -38,11 +39,12 @@ class PackedGroup:
                 size = tensor.numel() * tensor.element_size()
                 self.layout.append((i, owner, field, offset, size, tensor.dtype, tuple(tensor.shape)))
                 offset += size
-        self.host = torch.empty(offset, dtype=torch.uint8, pin_memory=True)
+        self.host = allocate(offset)
         for i, owner, field, start, size, dtype, shape in self.layout:
             tensor = getattr(getattr(blocks[i], owner) if owner else blocks[i], field)
             self.host[start:start + size].view(dtype).view(shape).copy_(tensor)
             assign(self.templates[i], owner, field, None)
+        flush(self.host)
 
     def bind(self, buffer):
         blocks = [skeleton(b) for b in self.templates]
