@@ -8,6 +8,32 @@ ROOT=Path(__file__).resolve().parents[1]
 
 @unittest.skipIf(torch is None or sys.platform!='linux','Torch/Linux CPU test')
 class HostPackTests(unittest.TestCase):
+    def test_hybrid_budget_spill_and_view_release(self):
+        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,{
+                'H3_HOST_PACK_STORAGE':'hybrid','H3_HOST_PACK_DIR':folder,
+                'H3_HOST_PACK_RAM_GIB':str(8192/2**30)}):
+            x=self.H.allocate(8192,pin_memory=False)
+            self.assertEqual(self.H._ram_bytes,8192)
+            y=self.H.allocate(1,pin_memory=False)
+            z=self.H.allocate(32,pin_memory=False,component='qwen')
+            self.assertEqual(len(list(Path(folder).glob('*.bin'))),2)
+            x.fill_(7);view=x[:];del x;gc.collect()
+            self.assertEqual(self.H._ram_bytes,8192)
+            self.assertTrue(bool((view==7).all()))
+            del view;gc.collect();self.assertEqual(self.H._ram_bytes,0)
+            w=self.H.allocate(8192,pin_memory=False)
+            self.assertEqual(self.H._ram_bytes,8192)
+            del w,y,z;gc.collect()
+            self.assertEqual(self.H._ram_bytes,0)
+            self.assertFalse(list(Path(folder).iterdir()))
+
+    def test_hybrid_allocation_error_is_not_retried(self):
+        with patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'hybrid','H3_HOST_PACK_RAM_GIB':'1'}):
+            with patch.object(torch,'empty',side_effect=RuntimeError('allocation failed')) as alloc:
+                with self.assertRaisesRegex(RuntimeError,'allocation failed'):self.H.allocate(16)
+                self.assertEqual(alloc.call_count,1)
+            self.assertEqual(self.H._ram_bytes,0)
+
     @classmethod
     def setUpClass(cls):
         p=types.ModuleType('host_pack_test');p.__path__=[str(ROOT/'multistream')];sys.modules[p.__name__]=p

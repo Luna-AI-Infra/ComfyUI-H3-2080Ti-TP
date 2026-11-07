@@ -39,7 +39,16 @@ def main():
         config.setdefault('comfyui_args', [])
         if '--disable-pinned-memory' not in config['comfyui_args'] + remaining:
             config['comfyui_args'].append('--disable-pinned-memory')
-    if pack_mode == 'disk':
+    if pack_mode == 'hybrid':
+        # Reserve 40GiB of currently available budget for source models,
+        # preparation temporaries and non-pack allocations. Heuristic only.
+        available = memory.get('effective_available_bytes') or 0
+        budget = max(0, min(32, available / 2**30 - 40))
+        os.environ['H3_HOST_PACK_RAM_GIB'] = str(budget)
+        print('[H3 host packs] backbone RAM cap=%.3f GiB; Qwen/VAE packs=disk' % budget, flush=True)
+        if '--disable-pinned-memory' not in config.get('comfyui_args', []) + remaining:
+            config.setdefault('comfyui_args', []).append('--disable-pinned-memory')
+    if pack_mode in ('disk', 'hybrid'):
         if sys.platform != 'linux':
             raise ValueError('Disk host packs currently require Linux')
         if not os.environ.get('H3_HOST_PACK_DIR'):

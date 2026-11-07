@@ -37,7 +37,7 @@ class Pack:
         for name,t in boundary:
             offset=(offset+255)//256*256;size=t.numel()*t.element_size()
             self.boundary_layout.append((name,offset,size,t.dtype,tuple(t.shape)));offset+=size
-        self.host=allocate(offset)
+        self.host=allocate(offset,component='vae')
         for i,name,start,size,dtype,shape in self.layout:
             self.host[start:start+size].view(dtype).view(shape).copy_(getattr(blocks[i],name))
             setattr(self.templates[i],name,None)

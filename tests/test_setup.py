@@ -84,6 +84,27 @@ class SetupTests(unittest.TestCase):
             finally:
                 os.chdir(before)
 
+    def test_hybrid_launcher_budget_and_original_pinning(self):
+        launcher=script('launch_comfyui')
+        import host_memory
+        torch=types.SimpleNamespace(backends=types.SimpleNamespace(cuda=types.SimpleNamespace(matmul=types.SimpleNamespace())))
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);(root/'main.py').write_text('# fixture')
+            config=root/'config.json'
+            config.write_text(json.dumps({'environment':{'H3_HOST_PACK_STORAGE':'hybrid'},'comfyui_args':[]}))
+            before=Path.cwd()
+            def check(*args,**kwargs):
+                self.assertEqual(os.environ['H3_HOST_PACK_RAM_GIB'],'16.0')
+                self.assertEqual(os.environ['H3_HOST_PACK_STORAGE'],'hybrid')
+                self.assertIn('--disable-pinned-memory',sys.argv)
+            try:
+                with patch.dict(sys.modules,{'torch':torch}),patch.dict(os.environ,{'H3_HOST_PACK_DIR':folder}):
+                    with patch.object(sys,'platform','linux'),patch.object(sys,'path',list(sys.path)):
+                        with patch.object(host_memory,'inspect',return_value={'effective_total_bytes':64*2**30,'effective_available_bytes':56*2**30}):
+                            with patch.object(sys,'argv',['launcher','--comfyui',folder,'--config',str(config)]):
+                                with patch.object(launcher.runpy,'run_path',side_effect=check):launcher.main()
+            finally:os.chdir(before)
+
     def test_missing_task_weights_fail(self):
         verifier = script('verify_models')
         for task in ('fl2va', 'ref2va'):

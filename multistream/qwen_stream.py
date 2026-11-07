@@ -45,7 +45,7 @@ class Pack:
             assert spec.cpu.device.type=='cpu'
             offset=(offset+255)//256*256;size=spec.cpu.numel()*spec.cpu.element_size()
             self.layout.append((name,spec,offset,size));offset+=size
-        self.host=allocate(offset)
+        self.host=allocate(offset,component='qwen')
         for name,spec,start,size in self.layout:
             self.host[start:start+size].view(spec.dtype).reshape(spec.raw_shape).copy_(spec.cpu)
             spec.cpu=None

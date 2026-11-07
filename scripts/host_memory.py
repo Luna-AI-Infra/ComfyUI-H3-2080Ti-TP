@@ -70,8 +70,8 @@ def inspect(proc=Path('/proc'), cgroups=Path('/sys/fs/cgroup')):
 
 def select_pack_storage(report, requested):
     """Startup heuristic, not a workflow memory guarantee; never retry an OOM."""
-    if requested not in ('pinned', 'disk', 'auto'):
-        raise ValueError('H3_HOST_PACK_STORAGE must be pinned, disk or auto')
+    if requested not in ('pinned', 'disk', 'hybrid', 'auto'):
+        raise ValueError('H3_HOST_PACK_STORAGE must be pinned, disk, hybrid or auto')
     if requested != 'auto':
         return requested
     total = report.get('effective_total_bytes')

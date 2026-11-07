@@ -3,11 +3,25 @@
 Disk mode changes storage and transfer scheduling, not tensor values/dtypes.
 Each mapping is private to this process; it is not a persistent cache format.
 """
-import mmap,os,shutil,sys,tempfile,weakref
+import mmap,os,shutil,sys,tempfile,weakref,threading,math
 from pathlib import Path
 import torch
 
 _mappings={}
+_ram_bytes=0
+_ram_lock=threading.RLock()
+
+
+def _release_ram(nbytes):
+    global _ram_bytes
+    with _ram_lock:_ram_bytes-=nbytes
+
+
+def _ram_budget():
+    value=float(os.environ.get('H3_HOST_PACK_RAM_GIB','0'))
+    if not math.isfinite(value) or value<0:
+        raise ValueError('H3_HOST_PACK_RAM_GIB must be finite and nonnegative')
+    return int(value*2**30)
 
 
 def _cleanup(key,path):
@@ -16,10 +30,25 @@ def _cleanup(key,path):
     except FileNotFoundError:pass
 
 
-def allocate(nbytes,pin_memory=True):
+def allocate(nbytes,pin_memory=True,component='backbone'):
+    global _ram_bytes
     mode=os.environ.get('H3_HOST_PACK_STORAGE','pinned')
-    if mode not in ('pinned','disk'):
-        raise ValueError('H3_HOST_PACK_STORAGE must be pinned or disk')
+    if mode not in ('pinned','disk','hybrid'):
+        raise ValueError('H3_HOST_PACK_STORAGE must be pinned, disk or hybrid')
+    if mode=='hybrid':
+        budget=_ram_budget()
+        with _ram_lock:
+            if component=='backbone' and nbytes and _ram_bytes+nbytes<=budget:
+                # Reserve under the same lock: concurrent VAE/Qwen preparation
+                # must not over-admit packs. Views retain the base allocation.
+                _ram_bytes+=nbytes
+                try:tensor=torch.empty(nbytes,dtype=torch.uint8,pin_memory=pin_memory)
+                except BaseException:
+                    _ram_bytes-=nbytes
+                    raise  # Never retry a CUDA allocation failure on disk.
+                weakref.finalize(tensor,_release_ram,nbytes)
+                return tensor
+        mode='disk'
     if mode=='pinned' or not nbytes:
         return torch.empty(nbytes,dtype=torch.uint8,pin_memory=pin_memory)
     if sys.platform!='linux':

@@ -100,3 +100,23 @@ precision change. The decision is made once at startup; later memory pressure
 can still cause OOM. Launch without this preset to restore the pinned default.
 CPU policy tests cover constrained/unknown budgets and threshold boundaries;
 the auto launcher has not completed full GPU generation validation.
+
+
+### Experimental bounded hybrid packs
+
+`configs/performance-hybrid-memory.json` requires the same explicit Linux scratch
+directory as disk mode. The launcher gives backbone packs a RAM cap of
+`max(0, min(32, effective_available_GiB - 40))` at startup. Qwen and staged VAE
+packs use disk; whole backbone allocations fit in RAM only while their combined
+live bytes remain below that cap. Excess allocations use disk before any RAM
+allocation is attempted. No CUDA failure is caught and retried. A view keeps its
+RAM reservation until the underlying storage is released. Original weights are
+not pinned, and RAM preload is rejected. Math, precision and tensor layouts stay
+unchanged. The 40GiB reserve is a heuristic, not a proven inference memory bound.
+At 56GiB available this permits about 16GiB of packs (one current TP rank), not
+both 31.9GiB; insufficient budget safely selects all disk packs. Admission is by
+allocation order, not measured kernel hotness. This is opt-in: the original
+speed default and existing auto preset remain unchanged. CPU storage/budget
+checks do not establish GPU parity, full-generation capacity or a speedup.
+Rollback: stop the candidate process, select the original preset, unset host-pack
+variables and restart. Scratch is process-private, not a reusable model cache.
