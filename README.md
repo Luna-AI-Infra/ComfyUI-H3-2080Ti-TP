@@ -220,6 +220,14 @@ Candidate 6ee8bfa bounds language-pack capacity to 0.576GiB versus 14.412GiB, us
 With all five checkpoints on a verified local SSD, the explicit registered-pinned allocator (39074f0) completed cold and first hot 5-second 480p requests under a 64GiB/no-swap cgroup: **589.795s / 225.583s E2E**. Hot conditioning, sampler and video VAE took 107.959 / 91.103 / 16.924 seconds. The next hot request stopped with GPU1 Xid13/43 and a CUDA illegal instruction; no allocator OOM/retry was observed. This is not queue-stability or physical-64GB certification. No matched speed-profile, longer-video or higher-resolution result is available. Optional exact file-backed VAE policies have two complete GPU videos but failed repeated-request acceptance; they are not defaults. Old empty noise/sampler records do not prove parity or finite intermediate latents; real decoded float-media checks remain valid. See [sanitized results](docs/validation/E108-ssd-memory.json).
 
 
+### Experimental source flush batching
+
+Optional `H3_HOST_SOURCE_FLUSH=batch` performs one final flush before committing
+file-backed original VAE sources; `per_tensor` remains the default. CPU byte,
+identity and failure-atomicity fixtures passed. Real checkpoint timing and GPU
+integration are pending; increased transient dirty pages may affect RAM usage.
+This is not an established acceleration. See [host policies](docs/HOST_MEMORY.md).
+
 ### E108: measured file-backed follow-up
 
 Candidate `06f50f3` completed cold/hot1 videos under a 64GiB/no-swap quota in **764.122 / 294.549 seconds**. Sampled anonymous peak fell from 63.247 to 46.667GiB, but low-loss end-to-end speed was not achieved: hot conditioning/sampler/video VAE took 159.434 / 107.655 / 17.895 seconds. Hot2 again stopped at its fifth step with GPU1 Xid13/43 and an illegal instruction. Passing four short resident dense-Flash/no-LoRA block diagnostics does not certify production Kitchen/LoRA/streaming reuse. The corrected collector proves nonempty noise/conditioning parity across three requests, eight finite callbacks per success and four before failure; both completed media decode. Same-input repeats differ: sampled raw-frame PSNR 21.530dB, audio RMSE 0.005296. The cause is unresolved; do not claim lossless output or subjective quality. This optional policy is not a speed default; matched speed/long/high-resolution tests remain unrun. See [sanitized evidence](docs/validation/E108-ssd-memory.json).

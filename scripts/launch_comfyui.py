@@ -55,6 +55,8 @@ def main():
         if sys.platform!='linux' or not os.environ.get('H3_HOST_PACK_DIR'):
             raise ValueError('Disk VAE packs require Linux and H3_HOST_PACK_DIR')
     if source_storage=='file':
+        if os.environ.get('H3_HOST_SOURCE_FLUSH','per_tensor') not in ('per_tensor','batch'):
+            raise ValueError('H3_HOST_SOURCE_FLUSH must be per_tensor or batch')
         if profile!='compact' or sys.platform!='linux' or not os.environ.get('H3_HOST_SOURCE_DIR'):
             raise ValueError('File VAE sources require compact Linux mode and H3_HOST_SOURCE_DIR')
     if profile == 'compact':

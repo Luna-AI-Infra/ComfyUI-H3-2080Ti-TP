@@ -19,6 +19,13 @@ mapping instead of anonymous RAM; existing Parameters retain their identity.
 The input encoder and native decoder fallback remain structurally available.
 `H3_HOST_VAE_PACK_STORAGE=disk` separately backs prepared decoder packs by files.
 Backbone and streamed Qwen packs retain their original fast pinned path.
+`H3_HOST_SOURCE_FLUSH=per_tensor` remains the source-backing default. Explicit
+`batch` copies all original decoder tensors, then flushes the complete mapping
+once before rebinding Parameters. This tests avoiding hundreds of synchronous
+flushes during cold preparation. CPU fixture byte/identity and failed-write
+transaction tests passed; real-checkpoint I/O timing and GPU integration are
+pending. Batch mode can retain more dirty pages temporarily and is not a
+measured speed or capacity guarantee. Unset it to roll back.
 `H3_HOST_RECLAIM_IDLE_VAE=1` releases clean idle mapped pages after source
 rebinding and after prepared-pack consuming copy streams have synchronized.
 It preserves the mapping and bytes; later access faults pages back from SSD.
