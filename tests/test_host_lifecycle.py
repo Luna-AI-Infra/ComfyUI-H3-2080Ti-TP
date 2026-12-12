@@ -55,5 +55,18 @@ class LifecycleTests(unittest.TestCase):
             H.trim_idle_pinned(); trim.assert_called_once_with()
         self.assertFalse(torch.cuda.is_initialized())
 
+    def test_private_discard_keeps_packed_bytes_and_input_model(self):
+        import copy
+        user = torch.nn.Sequential(torch.nn.Linear(9,12),torch.nn.LayerNorm(12))
+        source = {k:v.clone() for k,v in user.state_dict().items()}
+        private = copy.deepcopy(user)
+        packs = {k:v.clone() for k,v in private.state_dict().items()}
+        expected = sum(v.numel()*v.element_size() for v in private.state_dict().values())
+        self.assertEqual(H.discard_private_blocks(private),expected)
+        self.assertTrue(all(v.is_meta for v in private.state_dict().values()))
+        for k,v in user.state_dict().items():
+            self.assertTrue(torch.equal(v,source[k])); self.assertTrue(torch.equal(v,packs[k]))
+        self.assertEqual(private[0].weight.shape,(12,9))
+
 
 if __name__ == '__main__': unittest.main()

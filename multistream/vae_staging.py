@@ -12,6 +12,7 @@ from .vae_precision import DEFAULT_MODE, TP_MODES, TOOLTIP, model_dtype, engine_
 from .profile_e35 import scope,copy_span
 from .log import log
 from .host_pack import allocate, flush
+from .host_lifecycle import compact, discard_private_blocks
 
 POOL=concurrent.futures.ThreadPoolExecutor(1,thread_name_prefix='h3-vae-cpu-pack')
 ENTRIES={};LOCK=threading.RLock()
@@ -70,6 +71,9 @@ class Entry:
                 flags=engine_kwargs(self.mode)
                 for b in blocks:cast_shard_weights(b,flags.get('balanced',False),flags.get('conservative',False))
                 packs.append(Pack(blocks,boundary if rank==0 else []));del blocks
+            if compact():
+                released=discard_private_blocks(decoder.transformer_blocks)
+                log.info('[H3 host lifecycle] released private VAE block sources %.3fGiB',released/2**30)
             self.local=local;self.packs=packs
             log.info('[H3 Load] VAE CPU pack ready GiB=%s',[round(p.host.numel()/2**30,4) for p in packs])
         return self

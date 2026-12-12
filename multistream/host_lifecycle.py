@@ -20,3 +20,15 @@ def trim_idle_pinned():
     trim()
 
 
+def discard_private_blocks(blocks):
+    """Called ONLY on the private staged VAE after both packs are complete.
+
+    Module metadata is kept; Entry.decode supplies every transformer weight
+    from its packs. The user's input VAE is never passed to this function.
+    """
+    nbytes = sum(t.numel() * t.element_size() for t in
+                 list(blocks.parameters()) + list(blocks.buffers()))
+    blocks.to_empty(device='meta')
+    return nbytes
+
+

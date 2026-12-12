@@ -31,6 +31,12 @@ No disk scratch is required for this preset. Changing prompts can cost more
 preparation time; GPU throughput and 64GB full-generation capacity remain to be
 measured. No OOM retry or automatic precision fallback is added.
 
+After both staged VAE packs finish, compact mode discards only the private
+decoder's superseded transformer-weight storage, retaining shape/dtype metadata
+on the meta device. Original user VAE weights and boundary weights remain
+available. Decode must use the completed staging packs, as before. Precision is
+unchanged; CPU pack parity is separate from full GPU generation validation.
+
 Rollback: stop the test server, select the original `performance.json`, unset
 `H3_HOST_MEMORY_PROFILE` and restart. Active CUDA transfers are never evicted.
 
