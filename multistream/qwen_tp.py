@@ -15,23 +15,43 @@ from .tp_comm import PeerExchange
 PROJECTIONS={'self_attn.q_proj','self_attn.k_proj','self_attn.v_proj','self_attn.o_proj',
              'mlp.gate_proj','mlp.up_proj','mlp.down_proj'}
 
+def layer_items(layer,rank,nranks=2):
+    att=layer.self_attn
+    if nranks==2 and (att.merged_qkv or layer.mlp.merged_mlp or att.num_heads%2 or att.num_kv_heads%2):
+        raise ValueError('Qwen TP2 requires separate projections and even Q/KV heads')
+    items=[]
+    for name,t in list(layer.named_parameters())+list(layer.named_buffers()):
+        projection,_,field=name.rpartition('.')
+        if nranks==2 and projection in PROJECTIONS:
+            if field!='weight' or len(t.shape)!=2:raise ValueError('Only bias-free Qwen projections supported')
+            if t.shape[0]%2:raise ValueError('Odd output rows cannot be TP2 sharded')
+            half=t.shape[0]//2;spec=Spec(t,slice(rank*half,(rank+1)*half))
+        else:spec=Spec(t)
+        items.append((name,spec))
+    return items
+
+
+class LayerSources:
+    """Metadata-only master. Bank owns at most two in-flight CPU packs/rank."""
+    def __init__(self,transformer,rank,nranks):
+        self.layers=transformer.model.layers;self.rank=rank;self.nranks=nranks
+        sizes=[]
+        for layer in self.layers:
+            size=0
+            for _,spec in layer_items(layer,rank,nranks):
+                size=(size+255)//256*256+spec.cpu.numel()*spec.cpu.element_size()
+            sizes.append(size)
+        self.capacity=max(sizes);self.logical_bytes=sum(sizes)
+    def __len__(self):return len(self.layers)
+    def __getitem__(self,index):
+        if not 0<=index<len(self):raise IndexError(index)
+        return Pack(layer_items(self.layers[index],self.rank,self.nranks))
+
+
 def make_packs(transformer):
     result=[[],[]]
     for layer in transformer.model.layers:
-        att=layer.self_attn
-        if att.merged_qkv or layer.mlp.merged_mlp or att.num_heads%2 or att.num_kv_heads%2:
-            raise ValueError('Qwen TP2 requires separate projections and even Q/KV heads')
-        for rank in (0,1):
-            items=[]
-            for name,t in list(layer.named_parameters())+list(layer.named_buffers()):
-                projection,_,field=name.rpartition('.')
-                if projection in PROJECTIONS:
-                    if field!='weight' or len(t.shape)!=2:raise ValueError('Only bias-free Qwen projections supported')
-                    if t.shape[0]%2:raise ValueError('Odd output rows cannot be TP2 sharded')
-                    half=t.shape[0]//2;spec=Spec(t,slice(rank*half,(rank+1)*half))
-                else:spec=Spec(t)
-                items.append((name,spec))
-            result[rank].append(Pack(items))
+        for rank in (0,1):result[rank].append(Pack(layer_items(layer,rank)))
     return result
 
 class Engine:

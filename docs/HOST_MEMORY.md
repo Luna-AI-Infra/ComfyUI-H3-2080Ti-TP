@@ -10,8 +10,12 @@ minimum RAM requirement. The conservative preset is not a low-host-memory mode.
 ## Experimental phase ownership (E107)
 
 `configs/performance-memory-balanced.json` opts into an `auto` lifecycle profile.
-It retains the fast pinned backbone packs and existing GPU slots/prefetch, and
-releases Qwen CPU packs after encoding and copy-stream shutdown. It also returns
+It retains the fast pinned backbone packs and existing GPU slots/prefetch.
+Compact Qwen builds at most two layer packs per rank instead of retaining all
+50 layers. A CPU source lease is reused only after its H2D ready event completes;
+GPU slot reuse still waits on consumer events. The same packed fields and math
+are used. Metadata scanning does not allocate the complete Qwen pack bank.
+After encoding and copy-stream shutdown it releases Qwen packs and returns
 unused pinned allocations to PyTorch's host allocator. Source Qwen parameters
 and encoded outputs remain intact; changed prompts can encode again, with a
 new pack preparation cost. ComfyUI output-cache hits need no re-encoding.
@@ -30,6 +34,10 @@ values, quantization, LoRA, attention, accumulation precision or sampler setting
 No disk scratch is required for this preset. Changing prompts can cost more
 preparation time; GPU throughput and 64GB full-generation capacity remain to be
 measured. No OOM retry or automatic precision fallback is added.
+
+Source checkpoints must remain available. On a slow/network volume, demand
+reading during layer preparation can dominate encoding; an SSD source is
+preferable. Measure changed-prompt encoding separately from sampler throughput.
 
 After both staged VAE packs finish, compact mode discards only the private
 decoder's superseded transformer-weight storage, retaining shape/dtype metadata

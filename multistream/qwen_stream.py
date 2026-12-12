@@ -21,7 +21,7 @@ def version(t):
     except RuntimeError:return 'inference'
 
 def fingerprint(model,generation,nranks):
-    return (generation,nranks,tuple((n,id(t),t.data_ptr(),version(t),tuple(t.shape),str(t.dtype),str(getattr(t,'tensor_type',None)))
+    return (generation,nranks,compact(),tuple((n,id(t),t.data_ptr(),version(t),tuple(t.shape),str(t.dtype),str(getattr(t,'tensor_type',None)))
             for n,t in list(model.named_parameters())+list(model.named_buffers())))
 
 class Spec:
@@ -75,14 +75,21 @@ class Bank:
         self.packs=packs;self.device=device;self.session=session
         with torch.cuda.device(device):
             self.stream=torch.cuda.Stream(device=device)
-            capacity=max(p.host.numel() for p in packs)
+            capacity=packs.capacity if hasattr(packs,'capacity') else max(p.host.numel() for p in packs)
             if mm.get_free_memory(device)<2*capacity+2*2**30:raise RuntimeError('Qwen slots need 2GiB activation reserve')
             self.buffers=[torch.empty(capacity,dtype=torch.uint8,device=device) for _ in range(2)]
         self.loaded=[None,None];self.done=[None,None];self.ready=[None,None]
+        self.host_leases=[None,None]
     def prefetch(self,index,slot):
+        if hasattr(self.packs,'capacity') and self.host_leases[slot] is not None:
+            # Reclaim the previous CPU source only after its H2D has finished.
+            # GPU consumers use their own slot and remain event-ordered below.
+            self.ready[slot].synchronize()
+            self.host_leases[slot]=None
+        pack=self.packs[index]
+        if hasattr(self.packs,'capacity'):self.host_leases[slot]=pack
         with torch.cuda.device(self.device),torch.cuda.stream(self.stream):
             if self.done[slot] is not None:self.stream.wait_event(self.done[slot])
-            pack=self.packs[index]
             with self.session.copy_event('qwen/layer='+str(index),self.device,self.stream,pack.host.numel()):
                 self.buffers[slot][:pack.host.numel()].copy_(pack.host,non_blocking=True)
             self.ready[slot]=torch.cuda.Event();self.ready[slot].record(self.stream)
@@ -93,23 +100,30 @@ class Bank:
         slot=self.loaded.index(index)
         torch.cuda.current_stream(self.device).wait_event(self.ready[slot])
         if index+1<len(self.packs) and index+1 not in self.loaded:self.prefetch(index+1,1-slot)
-        return slot,self.packs[index].bind(self.buffers[slot])
+        pack=self.host_leases[slot] if hasattr(self.packs,'capacity') else self.packs[index]
+        return slot,pack.bind(self.buffers[slot])
     def finish(self,slot):
         with torch.cuda.device(self.device):
             self.done[slot]=torch.cuda.Event();self.done[slot].record(torch.cuda.current_stream(self.device))
     def close(self):
         with torch.cuda.device(self.device):
             self.stream.synchronize();torch.cuda.synchronize(self.device)
-        self.buffers=[]
+        self.buffers=[];self.host_leases=[]
 
 class Entry:
     def __init__(self,transformer,nranks,key):
         self.owner=weakref.ref(transformer);self.key=key;self.nranks=nranks;self.visual_pack=None
-        if nranks==1:self.packs=[[Pack(module_items(layer)) for layer in transformer.model.layers]]
+        if compact():
+            from .qwen_tp import LayerSources
+            self.packs=[LayerSources(transformer,r,nranks) for r in range(nranks)]
+        elif nranks==1:self.packs=[[Pack(module_items(layer)) for layer in transformer.model.layers]]
         else:
             from .qwen_tp import make_packs
             self.packs=make_packs(transformer)
-        self.bytes=sum(p.host.numel() for rank in self.packs for p in rank)
+        self.bytes=sum(min(2,len(rank))*rank.capacity if hasattr(rank,'capacity') else
+                       sum(p.host.numel() for p in rank) for rank in self.packs)
+        self.logical_bytes=sum(rank.logical_bytes if hasattr(rank,'capacity') else
+                               sum(p.host.numel() for p in rank) for rank in self.packs)
 
 def obtain(transformer,nranks,generation):
     global CACHE
@@ -118,7 +132,7 @@ def obtain(transformer,nranks,generation):
     CACHE=None
     if any(t.device.type!='cpu' for t in transformer.parameters()):raise ValueError('Qwen CPU master must be entirely offloaded before staging')
     CACHE=Entry(transformer,nranks,key)
-    log.info('[H3 Qwen] CPU packs %.3fGiB ranks=%d',CACHE.bytes/2**30,nranks)
+    log.info('[H3 Qwen] CPU pack capacity %.3fGiB; logical weights %.3fGiB ranks=%d',CACHE.bytes/2**30,CACHE.logical_bytes/2**30,nranks)
     return CACHE,False
 
 
@@ -134,7 +148,7 @@ def release_completed(entry, session):
     entry.packs = []
     entry.visual_pack = None
     trim_idle_pinned()
-    log.info('[H3 host lifecycle] released Qwen packs %.3fGiB after encoding', released / 2**30)
+    log.info('[H3 host lifecycle] closed Qwen pack capacity %.3fGiB after encoding', released / 2**30)
     return released
 
 class Session:
@@ -237,7 +251,7 @@ class H3QwenExecution:
                 self.h3_qwen_last_stats=dict(session.stats,cpu_cache_hit=hit,prepare_seconds=prepare,previous_unload_seconds=unload,session_seconds=time.perf_counter()-t)
                 if compact():
                     with profile_e35.scope('qwen/release_cpu_packs'):
-                        self.h3_qwen_last_stats['released_pack_bytes'] = release_completed(entry,session)
+                        self.h3_qwen_last_stats['closed_pack_capacity_bytes'] = release_completed(entry,session)
                 log.info('[H3 Qwen] mode=%s cache=%s prepare=%.3fs encode/release=%.3fs',mode,hit,prepare,self.h3_qwen_last_stats['session_seconds'])
                 if profile_e35._path is not None:
                     import json
