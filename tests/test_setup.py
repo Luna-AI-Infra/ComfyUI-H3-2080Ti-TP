@@ -22,6 +22,38 @@ def script(name):
 
 
 class SetupTests(unittest.TestCase):
+    def test_compact_cache_choice_and_explicit_override(self):
+        launcher=script('launch_comfyui')
+        torch=types.SimpleNamespace(_C=types.SimpleNamespace(_host_emptyCache=lambda:None),
+            backends=types.SimpleNamespace(cuda=types.SimpleNamespace(matmul=types.SimpleNamespace())))
+        for flags,cli in (([],[]),(['--cache-lru','16'],[]),(['--cache-ram','2','4'],[]),
+                          (['--cache-classic'],['--cache-none']),(['--cache-ram','2','4'],['--cache-lru','16'])):
+            with self.subTest(flags=flags),tempfile.TemporaryDirectory() as folder:
+                root=Path(folder);(root/'main.py').write_text('# fixture');config=root/'config.json'
+                config.write_text(json.dumps({'environment':{'H3_HOST_MEMORY_PROFILE':'compact'},'comfyui_args':flags}))
+                before=Path.cwd()
+                def check(*a,**kw):
+                    self.assertEqual('--cache-classic' in sys.argv,not flags and not cli)
+                    self.assertIn('--disable-pinned-memory',sys.argv)
+                    if cli:self.assertIn(cli[0],sys.argv)
+                try:
+                    with patch.dict(sys.modules,{'torch':torch}),patch.dict(os.environ):
+                        with patch.object(sys,'argv',['launcher','--comfyui',folder,'--config',str(config)]+cli),patch.object(sys,'path',list(sys.path)):
+                            with patch.object(launcher.runpy,'run_path',side_effect=check):launcher.main()
+                finally:os.chdir(before)
+
+    def test_compact_rejects_full_preload_and_disabled_mmap_before_torch(self):
+        launcher=script('launch_comfyui')
+        for extra,expected in [({'ram_weights':{'paths':[]}},'RAM weight preload'),
+                ({'comfyui_args':['--disable-mmap']},'mmap source weights')]:
+            with self.subTest(extra=extra),tempfile.TemporaryDirectory() as folder:
+                root=Path(folder);(root/'main.py').write_text('# fixture')
+                config=root/'config.json'
+                config.write_text(json.dumps(dict(environment={'H3_HOST_MEMORY_PROFILE':'compact'},**extra)))
+                with patch.dict(os.environ),patch.object(sys,'argv',
+                        ['launcher','--comfyui',folder,'--config',str(config)]):
+                    with self.assertRaisesRegex(ValueError,expected):launcher.main()
+
     def test_disk_preset_requires_directory_before_torch(self):
         launcher = script('launch_comfyui')
         with tempfile.TemporaryDirectory() as folder:

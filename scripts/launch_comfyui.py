@@ -20,6 +20,17 @@ def main():
         remaining = remaining[1:]
     config_path = args.config.resolve()
     config = json.loads(config_path.read_text(encoding='utf-8'))
+    cache_flags=('--cache-classic','--cache-lru','--cache-none','--cache-ram','--high-ram')
+    if any(flag in remaining for flag in cache_flags):
+        # A caller can override the preset's mutually-exclusive cache choice.
+        values=config.get('comfyui_args',[]);filtered=[];index=0
+        while index<len(values):
+            flag=values[index];index+=1
+            if flag not in cache_flags:filtered.append(flag);continue
+            if flag=='--cache-lru':index+=1
+            elif flag=='--cache-ram':
+                while index<len(values) and not values[index].startswith('--'):index+=1
+        config['comfyui_args']=filtered
     for name, value in config.get('environment', {}).items():
         if not name.startswith('H3_'):
             raise ValueError('Only H3_ environment settings are accepted')
@@ -41,6 +52,12 @@ def main():
             raise ValueError('compact profile requires reclaimable mmap source weights')
         if '--disable-pinned-memory' not in config.get('comfyui_args', []) + remaining:
             config.setdefault('comfyui_args', []).append('--disable-pinned-memory')
+        if not any(flag in config.get('comfyui_args', []) + remaining for flag in cache_flags):
+            # Tested Comfy RAM-pressure cache treats charged file pages as used
+            # and its inactive target is 100% RAM. It can discard live-model
+            # cache objects between nodes, forcing hot jobs to repack everything.
+            # Classic removes obsolete workflow keys without that heuristic.
+            config.setdefault('comfyui_args', []).append('--cache-classic')
     requested = os.environ.get('H3_HOST_PACK_STORAGE', 'pinned')
     pack_mode = select_pack_storage(memory, requested)
     os.environ['H3_HOST_PACK_STORAGE'] = pack_mode

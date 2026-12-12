@@ -10,6 +10,7 @@
     "H3_HOST_MEMORY_PROFILE": "auto"
   },
   "comfyui_args": [
+    "--cache-classic",
     "--preview-method",
     "none",
     "--reserve-vram",

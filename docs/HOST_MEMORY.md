@@ -35,6 +35,15 @@ No disk scratch is required for this preset. Changing prompts can cost more
 preparation time; GPU throughput and 64GB full-generation capacity remain to be
 measured. No OOM retry or automatic precision fallback is added.
 
+The balanced preset explicitly selects ComfyUI's `--cache-classic`. In the
+tested release the default RAM-pressure cache's inactive headroom is 100% of
+effective RAM, and charged file-cache pages reduce its available-memory reading.
+This can evict reusable model objects and turn a hot request into another full
+load/pack. Classic cleans obsolete workflow keys and retains current inputs.
+The compact launcher supplies it only if no cache option was explicitly given;
+an explicit caller choice wins. Large intermediate outputs still consume RAM:
+this is not an unbounded-queue or arbitrarily-large-video capacity guarantee.
+
 Source checkpoints must remain available. On a slow/network volume, demand
 reading during layer preparation can dominate encoding; an SSD source is
 preferable. Measure changed-prompt encoding separately from sampler throughput.
