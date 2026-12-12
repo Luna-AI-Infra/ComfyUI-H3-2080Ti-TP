@@ -47,6 +47,16 @@ def main():
     profile = select_lifecycle(memory, os.environ.get('H3_HOST_MEMORY_PROFILE', 'speed'))
     os.environ['H3_HOST_MEMORY_PROFILE'] = profile
     print('[H3 host lifecycle] selected=' + profile, flush=True)
+    vae_storage=os.environ.get('H3_HOST_VAE_PACK_STORAGE','inherit')
+    source_storage=os.environ.get('H3_HOST_SOURCE_STORAGE','original')
+    if vae_storage not in ('inherit','disk') or source_storage not in ('original','file'):
+        raise ValueError('Invalid host VAE pack/source storage policy')
+    if vae_storage=='disk':
+        if sys.platform!='linux' or not os.environ.get('H3_HOST_PACK_DIR'):
+            raise ValueError('Disk VAE packs require Linux and H3_HOST_PACK_DIR')
+    if source_storage=='file':
+        if profile!='compact' or sys.platform!='linux' or not os.environ.get('H3_HOST_SOURCE_DIR'):
+            raise ValueError('File VAE sources require compact Linux mode and H3_HOST_SOURCE_DIR')
     if profile == 'compact':
         if config.get('ram_weights'):
             raise ValueError('compact host-memory profile cannot use RAM weight preload')

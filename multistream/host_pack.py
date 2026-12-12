@@ -33,6 +33,10 @@ def _cleanup(key,path):
 def allocate(nbytes,pin_memory=True,component='backbone',storage=None,directory=None):
     global _ram_bytes
     mode=storage or os.environ.get('H3_HOST_PACK_STORAGE','pinned')
+    if storage is None and component=='vae':
+        vae_mode=os.environ.get('H3_HOST_VAE_PACK_STORAGE','inherit')
+        if vae_mode not in ('inherit','disk'):raise ValueError('H3_HOST_VAE_PACK_STORAGE must be inherit or disk')
+        if vae_mode=='disk':mode='disk'
     if mode not in ('pinned','disk','hybrid'):
         raise ValueError('H3_HOST_PACK_STORAGE must be pinned, disk or hybrid')
     if mode=='hybrid':

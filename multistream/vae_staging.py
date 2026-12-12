@@ -210,7 +210,8 @@ class H3LoadPipeline:
         if prefetch_last_euler_step and (getattr(fn,'__name__','')!='sample_euler' or len(sigmas)<2 or float(sigmas[-1])!=0):
             raise ValueError('Slot donation is validated only for Euler with a zero final sigma')
         source_dir=os.environ.get('H3_HOST_SOURCE_DIR')
-        if compact() and source_dir:
+        if compact() and os.environ.get('H3_HOST_SOURCE_STORAGE','original')=='file':
+            if not source_dir:raise ValueError('File VAE sources require H3_HOST_SOURCE_DIR')
             key_for(vae,precision_mode,cache_generation) # validate checkpoint/patch policy first
             mm.unload_all_models()
             from .host_source import offload_decoder

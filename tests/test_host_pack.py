@@ -87,4 +87,10 @@ class HostPackTests(unittest.TestCase):
         with patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'typo'}):
             with self.assertRaises(ValueError):self.H.allocate(32)
 
+    def test_only_vae_component_uses_explicit_disk_policy(self):
+        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'pinned','H3_HOST_VAE_PACK_STORAGE':'disk','H3_HOST_PACK_DIR':folder}):
+            vae=self.H.allocate(8192,component='vae');self.assertIn(id(vae),self.H._mappings)
+            backbone=self.H.allocate(8192,pin_memory=False);self.assertNotIn(id(backbone),self.H._mappings)
+            del vae,backbone;gc.collect();self.assertFalse(list(Path(folder).iterdir()))
+
 if __name__=='__main__':unittest.main()

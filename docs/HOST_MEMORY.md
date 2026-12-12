@@ -11,6 +11,33 @@ minimum RAM requirement. The conservative preset is not a low-host-memory mode.
 
 ### Opt-in host registration (E108)
 
+### Experimental SSD-backed VAE storage (E108)
+
+`performance-memory-ssd.json` forces compact lifecycle and registered host
+allocation. Supply explicit Linux SSD scratch directories through
+`H3_HOST_SOURCE_DIR` and `H3_HOST_PACK_DIR`. `H3_HOST_SOURCE_STORAGE=file`
+preserves the original CPU VAE decoder's exact FP32 values in a private writable
+mapping instead of anonymous RAM; existing Parameters retain their identity.
+The input encoder and native decoder fallback remain structurally available.
+`H3_HOST_VAE_PACK_STORAGE=disk` separately backs prepared decoder packs by files.
+Backbone and streamed Qwen packs retain their original fast pinned path.
+
+This addresses both retained superseded sources and power-of-two host allocator
+rounding (two approximately 2.25GiB VAE packs otherwise reserve 8GiB in total).
+Neither switch changes arithmetic, quantization or accumulation. Pageable file
+H2D can reduce overlap or add I/O: throughput must be measured. Source copies
+finish before rebinding; training-mode, quantized and overlapping-storage
+sources are rejected. Increment cache generation after external changes.
+
+Allow roughly 14GiB scratch for the measured decoder plus prepared packs,
+with at least 2GiB free reserve and additional output space. A GPU/CPU fallback
+that replaces Parameters can require remapping and more temporary disk space.
+Scratch is process-owned, not a reusable checkpoint or SSD swap. Normal owners
+remove files; after SIGKILL inspect only the stopped process's scratch files.
+Current small CPU tests do not establish real-model native fallback or GPU
+performance. Roll back by selecting the balanced preset, removing the VAE
+storage switches/directories and restarting. No production default uses this.
+
 `performance-memory-register.json` adds `H3_HOST_PIN_MODE=register` and
 `H3_HOST_REGISTER_THREADS=8` before Torch imports. PyTorch allocates ordinary
 host memory, prefaults pages in parallel, then registers it with CUDA. The
