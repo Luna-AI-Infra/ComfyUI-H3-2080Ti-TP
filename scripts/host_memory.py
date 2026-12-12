@@ -82,6 +82,18 @@ def select_pack_storage(report, requested):
             and total >= 96 * 2**30 and available >= 80 * 2**30 else 'disk')
 
 
+def select_lifecycle(report, requested):
+    if requested not in ('speed', 'compact', 'auto'):
+        raise ValueError('H3_HOST_MEMORY_PROFILE must be speed, compact or auto')
+    if requested != 'auto':
+        return requested
+    total = report.get('effective_total_bytes')
+    available = report.get('effective_available_bytes')
+    # Capacity heuristic, not a certified minimum. Include busy 128GiB hosts.
+    return ('speed' if total is not None and available is not None
+            and total >= 160 * 2**30 and available >= 128 * 2**30 else 'compact')
+
+
 def check_startup(report):
     cap = report['effective_total_bytes']
     if cap is not None and cap < 8 * 2**30:

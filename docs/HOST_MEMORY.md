@@ -7,6 +7,33 @@ peak depends on task, precision, cache lifecycle and the ComfyUI version.
 Checkpoint file sizes and a large host's loss of MemAvailable are not a measured
 minimum RAM requirement. The conservative preset is not a low-host-memory mode.
 
+## Experimental phase ownership (E107)
+
+`configs/performance-memory-balanced.json` opts into an `auto` lifecycle profile.
+It retains the fast pinned backbone packs and existing GPU slots/prefetch, and
+releases Qwen CPU packs after encoding and copy-stream shutdown. It also returns
+unused pinned allocations to PyTorch's host allocator. Source Qwen parameters
+and encoded outputs remain intact; changed prompts can encode again, with a
+new pack preparation cost. ComfyUI output-cache hits need no re-encoding.
+
+Before importing Torch, the launcher selects `compact` for unknown budgets,
+effective total below 160GiB, or available memory below 128GiB. Larger idle hosts
+select `speed` and retain cross-job packs. These thresholds are heuristics,
+not measured minimum requirements. Set `H3_HOST_MEMORY_PROFILE=compact` or
+`speed` in a custom launch JSON to force a policy. The original performance
+preset continues to default to `speed`.
+
+Compact mode disables pinning of original model weights and rejects whole-file
+RAM preload and `--disable-mmap`. It requires the tested PyTorch host-allocator
+cache-release API; unsupported versions fail clearly. It does not alter tensor
+values, quantization, LoRA, attention, accumulation precision or sampler settings.
+No disk scratch is required for this preset. Changing prompts can cost more
+preparation time; GPU throughput and 64GB full-generation capacity remain to be
+measured. No OOM retry or automatic precision fallback is added.
+
+Rollback: stop the test server, select the original `performance.json`, unset
+`H3_HOST_MEMORY_PROFILE` and restart. Active CUDA transfers are never evicted.
+
 ## Check the effective budget first
 
 `python scripts/doctor.py --comfyui ../..` reports physical memory, available

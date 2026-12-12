@@ -27,10 +27,20 @@ def main():
     root = args.comfyui.resolve()
     if not (root / 'main.py').is_file():
         raise ValueError('--comfyui must point to a ComfyUI checkout')
-    from host_memory import inspect, check_startup, select_pack_storage
+    from host_memory import inspect, check_startup, select_pack_storage, select_lifecycle
     memory = inspect()
     print('[H3 host memory] ' + json.dumps(memory), flush=True)
     check_startup(memory)
+    profile = select_lifecycle(memory, os.environ.get('H3_HOST_MEMORY_PROFILE', 'speed'))
+    os.environ['H3_HOST_MEMORY_PROFILE'] = profile
+    print('[H3 host lifecycle] selected=' + profile, flush=True)
+    if profile == 'compact':
+        if config.get('ram_weights'):
+            raise ValueError('compact host-memory profile cannot use RAM weight preload')
+        if '--disable-mmap' in config.get('comfyui_args', []) + remaining:
+            raise ValueError('compact profile requires reclaimable mmap source weights')
+        if '--disable-pinned-memory' not in config.get('comfyui_args', []) + remaining:
+            config.setdefault('comfyui_args', []).append('--disable-pinned-memory')
     requested = os.environ.get('H3_HOST_PACK_STORAGE', 'pinned')
     pack_mode = select_pack_storage(memory, requested)
     os.environ['H3_HOST_PACK_STORAGE'] = pack_mode
@@ -62,6 +72,8 @@ def main():
     # ComfyUI imports can parse argv during RAM-loader installation.
     sys.argv = ['main.py'] + config.get('comfyui_args', []) + remaining
     import torch
+    if profile == 'compact' and not hasattr(torch._C, '_host_emptyCache'):
+        raise RuntimeError('compact profile needs PyTorch host allocator cache release support')
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cuda.matmul.allow_fp16_reduced_precision_reduction = False
     if hasattr(torch.backends.cuda.matmul, 'allow_fp16_accumulation'):

@@ -9,6 +9,7 @@ import comfy.model_management as mm
 from .log import log
 from . import profile_e35
 from .host_pack import allocate, flush
+from .host_lifecycle import compact, trim_idle_pinned
 
 LOCK=threading.RLock();CACHE=None;MISSING=object()
 
@@ -120,6 +121,22 @@ def obtain(transformer,nranks,generation):
     log.info('[H3 Qwen] CPU packs %.3fGiB ranks=%d',CACHE.bytes/2**30,nranks)
     return CACHE,False
 
+
+def release_completed(entry, session):
+    """No live Session/Bank may own this entry when returning pinned memory."""
+    global CACHE
+    if session.banks or session.visual_buffer is not None:
+        raise RuntimeError('Cannot release Qwen packs before copy streams close')
+    if CACHE is not entry:
+        raise RuntimeError('Qwen cache ownership changed during encoding')
+    released = entry.bytes + (entry.visual_pack.host.numel() if entry.visual_pack else 0)
+    CACHE = None
+    entry.packs = []
+    entry.visual_pack = None
+    trim_idle_pinned()
+    log.info('[H3 host lifecycle] released Qwen packs %.3fGiB after encoding', released / 2**30)
+    return released
+
 class Session:
     def __init__(self,transformer,entry,profile=False):
         self.transformer=transformer;self.entry=entry;self.profile=profile;self.devices=[torch.device('cuda',i) for i in range(entry.nranks)]
@@ -218,6 +235,9 @@ class H3QwenExecution:
                 t=time.perf_counter()
                 with profile_e35.scope('qwen/encode_and_release',nranks=nranks),session:result=original_encode(self,*args,**kwargs)
                 self.h3_qwen_last_stats=dict(session.stats,cpu_cache_hit=hit,prepare_seconds=prepare,previous_unload_seconds=unload,session_seconds=time.perf_counter()-t)
+                if compact():
+                    with profile_e35.scope('qwen/release_cpu_packs'):
+                        self.h3_qwen_last_stats['released_pack_bytes'] = release_completed(entry,session)
                 log.info('[H3 Qwen] mode=%s cache=%s prepare=%.3fs encode/release=%.3fs',mode,hit,prepare,self.h3_qwen_last_stats['session_seconds'])
                 if profile_e35._path is not None:
                     import json
