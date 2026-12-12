@@ -2,17 +2,43 @@
   "experiment": "E107",
   "date": "2026-12-12",
   "status": "candidate; stopped pending authorization after monitor failure",
-  "platform": {"gpu": "2 x RTX 2080 Ti 22GB", "interconnect": "NVLink NV2", "physical_ram_gib": 256, "driver": "595.112.07", "comfyui": "0.42.0", "torch": "2.11.0+cu130"},
+  "platform": {
+    "gpu": "2 x RTX 2080 Ti 22GB",
+    "interconnect": "NVLink NV2",
+    "physical_ram_gib": 256,
+    "driver": "595.112.07",
+    "comfyui": "0.42.0",
+    "torch": "2.11.0+cu130"
+  },
   "completed_variant": {
     "commit": "f93cbe2",
     "memory_limit_gib": 64,
     "swap_limit_bytes": 0,
-    "workflow": {"task": "Ref2VA", "width": 864, "height": 480, "frames": 124, "steps": 8, "seed": 231058, "attention": "sparse_kitchen_int8", "keep": 0.5, "vae": "tp2_fp16"},
-    "e2e_seconds": 1007.990,
+    "workflow": {
+      "task": "Ref2VA",
+      "width": 864,
+      "height": 480,
+      "frames": 124,
+      "steps": 8,
+      "seed": 231058,
+      "attention": "sparse_kitchen_int8",
+      "keep": 0.5,
+      "vae": "tp2_fp16"
+    },
+    "e2e_seconds": 1007.99,
     "conditioning_seconds": 285.532636,
     "qwen_prepare_seconds": 257.636,
     "sampler_including_cold_pack_seconds": 563.832464,
-    "block_stack_step_seconds": [10.65, 10.91, 10.26, 10.33, 10.37, 10.39, 10.42, 10.43],
+    "block_stack_step_seconds": [
+      10.65,
+      10.91,
+      10.26,
+      10.33,
+      10.37,
+      10.39,
+      10.42,
+      10.43
+    ],
     "video_vae_seconds": 17.885231,
     "audio_vae_seconds": 0.849564,
     "qwen_owned_pack_gib_closed": 15.525,
@@ -21,15 +47,33 @@
     "oom_kills": 0,
     "new_xid_observed": false,
     "raw_video_audio_finite": true,
-    "final_media": {"width": 864, "height": 480, "fps": 24, "seconds": 5.0, "decode_check": "passed"},
+    "final_media": {
+      "width": 864,
+      "height": 480,
+      "fps": 24,
+      "seconds": 5.0,
+      "decode_check": "passed"
+    },
     "hot_run": "operator stopped during loading to address full-Qwen/backbone pack overlap; retained, not counted as success"
   },
   "bounded_candidate": {
     "commit": "6ee8bfa",
-    "qwen_language_pack_capacity_gib": {"full": 14.412, "bounded": 0.576481},
+    "qwen_language_pack_capacity_gib": {
+      "full": 14.412,
+      "bounded": 0.576481
+    },
     "conditioning_sha256_vs_completed_variant": "exact match",
-    "initial_noise_sha256_vs_completed_variant": "exact match",
-    "cpu_actual_checkpoint_layout_checks": {"ranks": 2, "blocks": [0,25,49], "fields_per_block_with_lora": 25, "passed": true},
+    "initial_noise_sha256_vs_completed_variant": "unmeasured: empty collector output; previous exact-match claim withdrawn",
+    "cpu_actual_checkpoint_layout_checks": {
+      "ranks": 2,
+      "blocks": [
+        0,
+        25,
+        49
+      ],
+      "fields_per_block_with_lora": 25,
+      "passed": true
+    },
     "qwen_prepare_seconds": 0.149174,
     "qwen_session_seconds_including_demand_reads": 281.817703,
     "completed_sampling": false,
@@ -47,5 +91,25 @@
     "6 actual INT8 ConvRot plus LoRA CPU/meta field checks passed; full-video quality is not inferred from local parity",
     "first no-LoRA CPU probe had an ignored interpreter-shutdown destructor exception; later LoRA probe cleaned up before shutdown",
     "unchanged math does not establish bitwise full-video equivalence"
-  ]
+  ],
+  "evidence_correction": {
+    "date": "2026-12-12",
+    "affected_experiments": [
+      "E107",
+      "E108"
+    ],
+    "cause": "ComfyUI custom NestedTensor is not torch.Tensor; original collector returned no tensors",
+    "invalid_evidence": [
+      "initial noise SHA comparisons: empty tensors lists",
+      "sampler x/x0 finite flags with empty shapes: vacuous"
+    ],
+    "valid_evidence": [
+      "nonempty conditioning/reference tensor SHA",
+      "real decoded video/audio float checks",
+      "execution success and measured timings"
+    ],
+    "remedy": "Strict collector traverses actual ComfyUI nested wrapper; empty evidence raises; optional missing x0 explicitly unmeasured",
+    "cpu_regression": "3 tests passed against actual ComfyUI wrapper; NaN and empty evidence reject; no CUDA initialization",
+    "gpu_validation": "pending after GPU1 fault recovery; no reconstructed historical noise hashes"
+  }
 }

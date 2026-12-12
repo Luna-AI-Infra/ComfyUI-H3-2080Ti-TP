@@ -1,0 +1,120 @@
+{
+  "experiment": "E108",
+  "date": "2026-12-12",
+  "status": "stopped after hot2 GPU1 Xid13/43",
+  "platform": {
+    "gpu": "2 x RTX 2080 Ti 22GB",
+    "interconnect": "NVLink NV2",
+    "cpu": "2 x Xeon E5-2620 v2",
+    "ram_gib": 256,
+    "host_limit_gib": 64,
+    "swap_bytes": 0,
+    "os": "Ubuntu 22.04.5",
+    "kernel": "5.15.0-208-generic",
+    "driver": "595.112.07",
+    "python": "3.11.16",
+    "torch": "2.11.0+cu130",
+    "comfyui": "0.42.0",
+    "ssd": "KINGSTON SA400 SATA"
+  },
+  "tested_commit": "39074f0",
+  "parent": "6ee8bfa",
+  "workflow": {
+    "width": 864,
+    "height": 480,
+    "frames": 124,
+    "final_seconds": 5,
+    "seed": 231058,
+    "steps": 8,
+    "attention": "sparse_kitchen_int8",
+    "keep": 0.5,
+    "communication": "event_p2p",
+    "chunk_tokens": 4096,
+    "precision_changed": false,
+    "vae": "tp2_fp16",
+    "sampler_tokens": 17129
+  },
+  "storage": {
+    "required_weights": "five verified regular files on local SSD; original NAS copies preserved",
+    "released_old_duplicate_bytes": 36007915136,
+    "ssd_free_after_migration_bytes": 16462524416
+  },
+  "allocator_probe": {
+    "memory_limit_gib": 64,
+    "background_anon_gib": 20,
+    "pinned_reserve_gib": 40,
+    "allocation_seconds": [
+      3.9338,
+      3.4276,
+      0.8663,
+      0.9033
+    ],
+    "gpu_dma": "8KiB from each real allocation to both GPUs; exact",
+    "status": "passed"
+  },
+  "results": [
+    {
+      "run": "cold",
+      "e2e_seconds": 589.795,
+      "conditioning_seconds": 143.18343742999787,
+      "sampler_seconds": 348.19635399099934,
+      "video_vae_seconds": 17.589855268000974,
+      "audio_vae_seconds": 0.8081341510005586,
+      "output_seconds": 9.046280722002848
+    },
+    {
+      "run": "hot1",
+      "e2e_seconds": 225.583,
+      "conditioning_seconds": 107.9594552790004,
+      "sampler_seconds": 91.10319317600079,
+      "video_vae_seconds": 16.92378775800171,
+      "audio_vae_seconds": 0.6141566240003158,
+      "output_seconds": 8.16546104200097
+    }
+  ],
+  "queue": {
+    "cold": "success",
+    "hot1": "success",
+    "hot2": "GPU1 Xid13 Out Of Range Register /43; CUDA illegal instruction during fifth sampling step; batch stopped"
+  },
+  "host_memory": {
+    "sampled_peak_gib": 64.000004,
+    "oom": 0,
+    "oom_kill": 0,
+    "max_events": 395354,
+    "pinned_reserved_gib": 40,
+    "vae_logical_pack_gib": [
+      2.2634,
+      2.2516
+    ],
+    "vae_pinned_reserve_gib": 8
+  },
+  "fault": {
+    "gpu": 1,
+    "pci": "82:00.0",
+    "beijing_time": "2026-12-12 20:19:03",
+    "last_temperature_c": 62,
+    "last_free_vram_mib": 5722,
+    "cuda_allocator_retries": 0,
+    "cuda_allocator_ooms": 0,
+    "origin_operator": "unknown; async failure surfaced at stream synchronize",
+    "automatic_retry": false
+  },
+  "validation_limits": [
+    "No direct physical-64GB certification",
+    "No matched speed-profile comparison yet; do not infer no slowdown",
+    "Longer/higher-resolution video tests not run",
+    "Sampler finite flags and noise hashes from old collector are invalid empty evidence; see correction",
+    "Raw decoded video/audio finite evidence remains valid; not subjective-quality proof",
+    "Optional file-backed VAE source/pack/reclaim changes are not GPU validated or default",
+    "E106 production remains paused; no publish/push"
+  ],
+  "real_vae_source_cpu": {
+    "status": "passed",
+    "seconds": 242.06948351860046,
+    "mapped_bytes": 9694139648,
+    "gpu_initialized": false,
+    "repeat_mapping_bytes": 0,
+    "tensor_count": 477
+  }
+}

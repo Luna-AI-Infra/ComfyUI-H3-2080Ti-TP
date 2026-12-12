@@ -9,8 +9,6 @@ minimum RAM requirement. The conservative preset is not a low-host-memory mode.
 
 ## Experimental phase ownership (E107)
 
-### Opt-in host registration (E108)
-
 ### Experimental SSD-backed VAE storage (E108)
 
 `performance-memory-ssd.json` forces compact lifecycle and registered host
@@ -21,6 +19,10 @@ mapping instead of anonymous RAM; existing Parameters retain their identity.
 The input encoder and native decoder fallback remain structurally available.
 `H3_HOST_VAE_PACK_STORAGE=disk` separately backs prepared decoder packs by files.
 Backbone and streamed Qwen packs retain their original fast pinned path.
+`H3_HOST_RECLAIM_IDLE_VAE=1` releases clean idle mapped pages after source
+rebinding and after prepared-pack consuming copy streams have synchronized.
+It preserves the mapping and bytes; later access faults pages back from SSD.
+The SSD preset enables it; its standalone fallback is off.
 
 This addresses both retained superseded sources and power-of-two host allocator
 rounding (two approximately 2.25GiB VAE packs otherwise reserve 8GiB in total).
@@ -34,9 +36,14 @@ with at least 2GiB free reserve and additional output space. A GPU/CPU fallback
 that replaces Parameters can require remapping and more temporary disk space.
 Scratch is process-owned, not a reusable checkpoint or SSD swap. Normal owners
 remove files; after SIGKILL inspect only the stopped process's scratch files.
-Current small CPU tests do not establish real-model native fallback or GPU
-performance. Roll back by selecting the balanced preset, removing the VAE
+Nine Linux pack and three source CPU tests passed. A real checkpoint's
+9,694,139,648-byte decoder was mapped and reclaimed with every tensor's SHA256,
+shape, dtype and Parameter identity unchanged; repeated preparation reused the
+mapping. No CUDA was initialized. This does not establish real-model GPU native
+fallback, transfer overlap, throughput or full-video parity. Roll back by selecting the balanced preset, removing the VAE
 storage switches/directories and restarting. No production default uses this.
+
+### Opt-in host registration (E108)
 
 `performance-memory-register.json` adds `H3_HOST_PIN_MODE=register` and
 `H3_HOST_REGISTER_THREADS=8` before Torch imports. PyTorch allocates ordinary
@@ -51,8 +58,13 @@ This explicit alternative tests whether moving page preparation outside the
 CUDA allocation path reduces the stall. The monitor timeout is not relaxed.
 See [PyTorch's allocator documentation](https://docs.pytorch.org/docs/main/notes/cuda.html).
 
-CPU configuration/override checks passed; large-allocation monitoring and video
-performance validation are pending. Existing allocator options are preserved;
+CPU configuration/override checks and the real 40GiB pinned-reserve probe passed.
+The probe's two approximately 16GiB allocations took 3.934/3.428 seconds with
+20GiB anonymous pressure under a 64GiB limit; per-buffer 8KiB DMA to both GPUs
+was exact. Cold/hot1 complete videos took 589.795/225.583 seconds, but hot2
+stopped with GPU1 Xid13/43 and a CUDA illegal instruction. This is not a stable
+queue or no-slowdown certification. See [sanitized evidence](validation/E108-ssd-memory.json).
+Existing allocator options are preserved;
 conflicting aliases or explicit pinned options are rejected. Thread counts are
 restricted to powers of two in 1..128. Default mode is `inherited`; rollback selects the balanced
 preset and unsets host-pin options before restarting. Do not enable this inside
