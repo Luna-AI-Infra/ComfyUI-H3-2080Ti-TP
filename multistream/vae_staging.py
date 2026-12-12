@@ -209,6 +209,14 @@ class H3LoadPipeline:
         fn=getattr(sampler,'sampler_function',None)
         if prefetch_last_euler_step and (getattr(fn,'__name__','')!='sample_euler' or len(sigmas)<2 or float(sigmas[-1])!=0):
             raise ValueError('Slot donation is validated only for Euler with a zero final sigma')
+        source_dir=os.environ.get('H3_HOST_SOURCE_DIR')
+        if compact() and source_dir:
+            key_for(vae,precision_mode,cache_generation) # validate checkpoint/patch policy first
+            mm.unload_all_models()
+            from .host_source import offload_decoder
+            with scope('vae_staging/offload_original_decoder'),torch.inference_mode():
+                moved=offload_decoder(vae.first_stage_model.decoder,source_dir)
+            log.info('[H3 host lifecycle] original VAE decoder source backed by file: %.3fGiB (0=already mapped)',moved/2**30)
         entry=obtain(vae,precision_mode,cache_generation)
         m=model.clone();opts=m.model_options.setdefault('transformer_options',{})
         opts['h3_vae_stage_key']=entry.key

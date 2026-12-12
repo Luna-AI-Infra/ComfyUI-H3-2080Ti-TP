@@ -30,9 +30,9 @@ def _cleanup(key,path):
     except FileNotFoundError:pass
 
 
-def allocate(nbytes,pin_memory=True,component='backbone'):
+def allocate(nbytes,pin_memory=True,component='backbone',storage=None,directory=None):
     global _ram_bytes
-    mode=os.environ.get('H3_HOST_PACK_STORAGE','pinned')
+    mode=storage or os.environ.get('H3_HOST_PACK_STORAGE','pinned')
     if mode not in ('pinned','disk','hybrid'):
         raise ValueError('H3_HOST_PACK_STORAGE must be pinned, disk or hybrid')
     if mode=='hybrid':
@@ -53,7 +53,7 @@ def allocate(nbytes,pin_memory=True,component='backbone'):
         return torch.empty(nbytes,dtype=torch.uint8,pin_memory=pin_memory)
     if sys.platform!='linux':
         raise ValueError('Disk host packs currently require Linux')
-    folder=os.environ.get('H3_HOST_PACK_DIR')
+    folder=directory or os.environ.get('H3_HOST_PACK_DIR')
     if not folder:
         raise ValueError('Disk host packs require explicit H3_HOST_PACK_DIR')
     folder=Path(folder).expanduser().resolve();folder.mkdir(parents=True,exist_ok=True)
