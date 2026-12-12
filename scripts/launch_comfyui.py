@@ -38,7 +38,9 @@ def main():
     root = args.comfyui.resolve()
     if not (root / 'main.py').is_file():
         raise ValueError('--comfyui must point to a ComfyUI checkout')
-    from host_memory import inspect, check_startup, select_pack_storage, select_lifecycle
+    from host_memory import inspect, check_startup, select_pack_storage, select_lifecycle, configure_pinning
+    pinning=configure_pinning(os.environ)
+    print('[H3 host pinning] '+json.dumps(pinning),flush=True)
     memory = inspect()
     print('[H3 host memory] ' + json.dumps(memory), flush=True)
     check_startup(memory)

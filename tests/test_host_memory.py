@@ -7,6 +7,20 @@ M=importlib.util.module_from_spec(spec);spec.loader.exec_module(M)
 G=2**30
 
 class MemoryTests(unittest.TestCase):
+    def test_registration_preserves_options_and_refuses_conflicts(self):
+        untouched={'PYTORCH_ALLOC_CONF':'max_split_size_mb:128'}
+        self.assertEqual(M.configure_pinning(untouched),{'mode':'inherited'})
+        self.assertEqual(untouched,{'PYTORCH_ALLOC_CONF':'max_split_size_mb:128'})
+        env={'H3_HOST_PIN_MODE':'register','PYTORCH_CUDA_ALLOC_CONF':'max_split_size_mb:128'}
+        self.assertEqual(M.configure_pinning(env),{'mode':'register','register_threads':8})
+        self.assertEqual(env['PYTORCH_ALLOC_CONF'],env['PYTORCH_CUDA_ALLOC_CONF'])
+        self.assertIn('max_split_size_mb:128',env['PYTORCH_ALLOC_CONF'])
+        first=env['PYTORCH_ALLOC_CONF'];M.configure_pinning(env);self.assertEqual(env['PYTORCH_ALLOC_CONF'],first)
+        for bad in ({'H3_HOST_PIN_MODE':'bad'},
+                    {'H3_HOST_PIN_MODE':'register','H3_HOST_REGISTER_THREADS':'0'},
+                    {'H3_HOST_PIN_MODE':'register','PYTORCH_ALLOC_CONF':'pinned_use_cuda_host_register:False'},
+                    {'H3_HOST_PIN_MODE':'register','PYTORCH_ALLOC_CONF':'a','PYTORCH_CUDA_ALLOC_CONF':'b'}):
+            with self.assertRaises(ValueError):M.configure_pinning(bad)
     def test_auto_capacity_policy(self):
         for total, available, expected in [(64,56,'disk'),(256,70,'disk'),(96,80,'pinned'),(256,200,'pinned'),(None,None,'disk')]:
             report=dict(effective_total_bytes=None if total is None else total*G,

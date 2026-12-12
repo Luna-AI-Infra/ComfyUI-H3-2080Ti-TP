@@ -9,6 +9,28 @@ minimum RAM requirement. The conservative preset is not a low-host-memory mode.
 
 ## Experimental phase ownership (E107)
 
+### Opt-in host registration (E108)
+
+`performance-memory-register.json` adds `H3_HOST_PIN_MODE=register` and
+`H3_HOST_REGISTER_THREADS=8` before Torch imports. PyTorch allocates ordinary
+host memory, prefaults pages in parallel, then registers it with CUDA. The
+result remains pinned and uses the same asynchronous copies, tensor bytes and
+GPU arithmetic. No driver, power limit or numerical setting is changed.
+
+Two real preparation runs stopped at a roughly 16GiB host allocation when an
+NVML process query exceeded 10 seconds. Allocation logs associate the timeout
+with that call; they do not by themselves establish the internal driver cause.
+This explicit alternative tests whether moving page preparation outside the
+CUDA allocation path reduces the stall. The monitor timeout is not relaxed.
+See [PyTorch's allocator documentation](https://docs.pytorch.org/docs/main/notes/cuda.html).
+
+CPU configuration/override checks passed; large-allocation monitoring and video
+performance validation are pending. Existing allocator options are preserved;
+conflicting aliases or explicit pinned options are rejected. Thread counts are
+restricted to 1..128. Default mode is `inherited`; rollback selects the balanced
+preset and unsets host-pin options before restarting. Do not enable this inside
+an already initialized Torch process.
+
 `configs/performance-memory-balanced.json` opts into an `auto` lifecycle profile.
 It retains the fast pinned backbone packs and existing GPU slots/prefetch.
 Compact Qwen builds at most two layer packs per rank instead of retaining all

@@ -1,5 +1,26 @@
 """Host RAM and inherited cgroup budgets, without importing torch."""
 from pathlib import Path
+import re
+
+
+def configure_pinning(env):
+    """Opt-in host registration; preserve unrelated CUDA allocator settings."""
+    mode=env.get('H3_HOST_PIN_MODE','inherited')
+    if mode=='inherited':return {'mode':mode}
+    if mode!='register':raise ValueError('H3_HOST_PIN_MODE must be inherited or register')
+    threads=int(env.get('H3_HOST_REGISTER_THREADS','8'))
+    if not 1<=threads<=128:raise ValueError('H3_HOST_REGISTER_THREADS must be in 1..128')
+    primary=env.get('PYTORCH_ALLOC_CONF','');legacy=env.get('PYTORCH_CUDA_ALLOC_CONF','')
+    if primary and legacy and primary!=legacy:raise ValueError('Conflicting PyTorch allocator environment aliases')
+    config=primary or legacy
+    for key,value in [('pinned_use_cuda_host_register','True'),('pinned_num_register_threads',str(threads))]:
+        found=re.search(r'(?:^|,)\s*'+key+r'\s*:\s*([^,]+)',config)
+        if found:
+            if found.group(1).strip().lower()!=value.lower():raise ValueError('Conflicting '+key+' in allocator settings')
+        else:config+=(',' if config else '')+key+':'+value
+    env['PYTORCH_ALLOC_CONF']=config
+    if legacy:env['PYTORCH_CUDA_ALLOC_CONF']=config
+    return {'mode':mode,'register_threads':threads}
 
 
 def _number(path):
