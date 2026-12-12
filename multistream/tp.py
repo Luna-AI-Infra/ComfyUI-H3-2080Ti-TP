@@ -59,6 +59,7 @@ class LinearShard:
             if getattr(linear, name + '_function', []) or getattr(linear, name + '_lowvram_function', None):
                 raise ValueError('H3 TP does not yet support LoRA or parameter patches')
         w = linear.weight
+        metadata_only = torch.device(device).type == 'meta'
         self.quantized = isinstance(w, QuantizedTensor)
         self.scale = None
         self.convrot = False
@@ -67,11 +68,14 @@ class LinearShard:
             if w._layout_cls != 'TensorWiseINT8Layout' or w._params.transposed:
                 raise ValueError('H3 TP supports non-transposed TensorWiseINT8Layout only')
             w, scale = Q.TensorWiseINT8Layout.get_plain_tensors(w)
+            if metadata_only:w,scale=w.to('meta'),scale.to('meta')
             self.convrot = linear.weight._params.convrot
             self.groupsize = linear.weight._params.convrot_groupsize
             if rows is not None and scale.numel() != 1:
                 scale = scale.index_select(0, rows.to(scale.device))
             self.scale = scale.detach().to(device, copy=True)
+        elif metadata_only:
+            w = w.to('meta')
         if columns is not None:
             lo, hi = columns
             if self.convrot and (lo % self.groupsize or hi % self.groupsize):
@@ -82,6 +86,7 @@ class LinearShard:
         # clone avoids keeping a full checkpoint/storage alive behind a small view.
         self.weight = w.detach().to(device, copy=not (rows is not None and w.device.type == 'cpu' and torch.device(device).type == 'cpu')).contiguous()
         b = linear.bias if bias else None
+        if b is not None and metadata_only:b=b.to('meta')
         if b is not None and rows is not None:
             b = b.index_select(0, rows.to(b.device))
         self.bias = None if b is None else b.detach().to(device, copy=True)
@@ -90,6 +95,7 @@ class LinearShard:
         self.lora_precision = 'fp16'
         if lora is not None:
             down, up, self.lora_strength, self.lora_precision = lora
+            if metadata_only:down,up=down.to('meta'),up.to('meta')
             if columns is not None:
                 down = down[:, columns[0]:columns[1]]
             if rows is not None:
@@ -429,7 +435,11 @@ class ResidentTP:
                         if self.packed_cache:pc.clear()
                         if canonical:
                             from .canonical_pack import CanonicalPack
-                            payload = [CanonicalPack(count, lambda i,r=rank: BlockShard(model.blocks[i], r, torch.device('cpu'), block_lora(i))) for rank in range(2)]
+                            from .host_lifecycle import compact
+                            payload = [CanonicalPack(count,
+                                lambda i,r=rank: BlockShard(model.blocks[i], r, torch.device('cpu'), block_lora(i)),
+                                layout_block=(lambda i,r=rank: BlockShard(model.blocks[i],r,torch.device('meta'),block_lora(i))) if compact() else None)
+                                for rank in range(2)]
                         else:
                             payload=[]
                             for rank in range(2):

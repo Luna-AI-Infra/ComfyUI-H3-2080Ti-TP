@@ -4,14 +4,14 @@ from .tp_residency import skeleton, tensor_fields, assign, PackedGroup
 from .host_pack import allocate, zero_storage, flush
 
 class CanonicalPack:
-    def __init__(self, count, make_block, pin_memory=True):
+    def __init__(self, count, make_block, pin_memory=True, layout_block=None):
         self.templates=[];self.layout=[];self.boundaries=[0]
         offset=0
         # Two bounded passes avoid retaining a complete extra rank of staged weights.
         for i in range(count):
-            block=make_block(i);template=skeleton(block)
+            block=(layout_block or make_block)(i);template=skeleton(block)
             for owner,field,t in tensor_fields(block):
-                if t.device.type!='cpu':raise ValueError('Canonical CPU master requires CPU tensors')
+                if t.device.type not in ('cpu','meta'):raise ValueError('Canonical layout requires CPU or meta tensors')
                 offset=(offset+255)//256*256
                 size=t.numel()*t.element_size()
                 self.layout.append((i,owner,field,offset,size,t.dtype,tuple(t.shape)))

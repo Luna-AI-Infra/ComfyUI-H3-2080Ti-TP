@@ -39,6 +39,11 @@ Source checkpoints must remain available. On a slow/network volume, demand
 reading during layer preparation can dominate encoding; an SSD source is
 preferable. Measure changed-prompt encoding separately from sampler throughput.
 
+Compact canonical backbone preparation uses a meta-device layout pass, then a
+single value-copy pass per rank. This avoids materializing and rereading every
+shard just to measure offsets. Actual CPU fields are still shape/dtype-checked
+against the layout before copying; packed bytes and GPU execution stay unchanged.
+
 After both staged VAE packs finish, compact mode discards only the private
 decoder's superseded transformer-weight storage, retaining shape/dtype metadata
 on the meta device. Original user VAE weights and boundary weights remain

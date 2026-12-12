@@ -61,6 +61,20 @@ class HostPackTests(unittest.TestCase):
             self.assertTrue(torch.equal(bound[1].fc1.weight,make(1).fc1.weight))
             del actual,group,bound;gc.collect();self.assertFalse(list(Path(folder).iterdir()))
 
+    def test_metadata_pass_reads_values_only_once(self):
+        calls=[]
+        def make(i,device='cpu'):
+            calls.append((i,device))
+            linear=lambda:types.SimpleNamespace(weight=torch.full((3,5),i,dtype=torch.int8,device=device),scale=torch.ones(1,device=device),bias=None,lora_down=None,lora_up=None)
+            return types.SimpleNamespace(**{n:linear() for n in ('qkv','out','fc1','fc2','adaln')},
+                **{n:torch.ones(3,device=device) for n in ('n1','n2','qn','kn')})
+        with patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'pinned'}):
+            expected=self.C(3,make,pin_memory=False)
+            calls.clear()
+            actual=self.C(3,make,pin_memory=False,layout_block=lambda i:make(i,'meta'))
+        self.assertEqual(calls,[(i,'meta') for i in range(3)]+[(i,'cpu') for i in range(3)])
+        self.assertTrue(torch.equal(actual.host,expected.host))
+
     def test_requires_explicit_directory_and_space(self):
         with patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'disk'},clear=True):
             with self.assertRaisesRegex(ValueError,'H3_HOST_PACK_DIR'):self.H.allocate(32)
