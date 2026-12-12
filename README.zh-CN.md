@@ -33,6 +33,11 @@
 
 另提供显式实验配置 `performance-disk-packs.json`：把主机 packs 改为可回收的磁盘映射，不改变精度；需要单独指定缓存目录，以存储与搬运速度换内存容量。默认速度配置仍使用 pinned RAM。验证范围与回退方法见主机内存排查文档。
 
+E107 新增可选 `performance-memory-balanced.json`：保留主干快速 pinned packs
+和 GPU 预取，编码结束后释放 Qwen packs，私有 VAE 完成打包后释放已被替代的权重。
+自动选择考虑 cgroup 限额及可用内存，无需额外磁盘 pack 副本；原输入模型及精度不变。
+最新候选的完整生成与吞吐验收因监控失败停止，用法与回退见[内存管理](docs/HOST_MEMORY.md)。
+
 - **H3 主干 TP2**：INT8 ConvRot 线性层、事件驱动的双卡 P2P、分块激活通信、分组双缓冲权重流式执行。
 - **减少重复打包**：canonical 不可变 CPU 权重母版可跨 token 数变化复用；`auto_tokens` 选择有边界的分组和驻留槽，适合切换视频长度后继续使用缓存。
 - **加速条件编码**：Qwen H3 GGUF 的 CPU 流式执行/TP2；独立参考编码 DP 节点按完整素材分配两张卡。
@@ -184,3 +189,9 @@ Qwen和准备VAE packs放SSD；主干整份分配能放进剩余额度才走RAM�
 原始权重禁用pinning、不兼容RAM预载，精度和布局不变；默认速度配置和此前auto配置不变。
 容量、数值与性能分开报告：混合方案目前只做CPU存储/额度验收，完整GPU生成和加速幅度未验证。
 回退：停止候选进程，原performance.json、去掉HOST_PACK变量重启。父提交cf1b872，独立实现提交见分支日志。
+
+### E107 验证状态（2026-12-12）
+
+第一阶段 f93cbe2 已在64GiB cgroup、无swap下完成5秒480p视频：首次1007.990秒，包含NAS冷读取和首次打包；打包后的8次50-block执行为10.26–10.91秒，视频VAE17.885秒。Qwen关闭15.525GiB pack、私有VAE释放4.502GiB来源。没有OOM或新Xid，但这不等于物理64GB最低容量或热跑速度已验证。
+
+后续6ee8bfa把语言pack容量从14.412GiB限制为0.576GiB，并改用meta布局扫描及显式缓存策略。实际参考/文本编码结果和初始噪声的SHA256与第一阶段一致；新候选在主干准备期间因nvidia-smi进程查询超过10秒而保护停止，尚无新候选完整采样/热跑成绩。没有重试、发布或把该候选设为默认。详见[脱敏验证范围](docs/validation/E107-host-lifecycle.json)。

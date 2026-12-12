@@ -43,6 +43,12 @@ Select `--task ref2va` for reference tasks. The tool requires all five assets fo
 
 ## Step 4: launch a separate or authorized server
 
+For constrained host RAM, consult [host-memory policies](HOST_MEMORY.md) before
+selecting a preset. `performance-memory-balanced.json` uses phase ownership
+without disk scratch; do not combine compact mode with RAM preload or disabled
+mmap. Its full-generation validation status must be checked separately from
+CPU registration tests. Do not claim 64GB support merely from successful startup.
+
 Check whether the intended port is already in use. To create an isolated test server without changing other instances:
 
 ```bash

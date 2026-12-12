@@ -33,6 +33,13 @@ This experimental custom-node pack builds on [Comfy-H3-MultiStream](https://gith
 
 An explicit experimental `performance-disk-packs.json` preset moves host packs into reclaimable disk mappings without changing precision. It requires a scratch directory and trades speed for host-memory capacity; the default performance preset stays pinned. See its validation scope and rollback in the host-memory guide.
 
+E107 adds an opt-in `performance-memory-balanced.json` profile: keep fast pinned
+backbone packs and GPU prefetch, release completed Qwen packs, and discard
+superseded weights in the private staged VAE. Auto selection accounts for cgroup
+limits and available memory; it needs no extra disk pack copies. The original
+input models/precision remain intact. Latest-candidate full generation and throughput
+validation stopped at a monitor failure; see [policy, limits and rollback](docs/HOST_MEMORY.md).
+
 - **TP2 for the H3 transformer:** INT8 ConvRot linear layers, direct event-driven GPU-to-GPU exchange, chunked activation communication, and grouped double-buffered weight streaming.
 - **Reuse instead of repacking:** immutable canonical CPU packs survive changes in token count; `auto_tokens` chooses bounded GPU groups/slots. This helps repeated jobs with different video lengths.
 - **Faster conditioning:** Qwen H3 GGUF CPU streaming/TP2, plus a separate reference-encoder DP node for eligible multi-reference inputs.
@@ -200,3 +207,9 @@ speed default and existing auto preset remain unchanged. CPU storage/budget
 checks do not establish GPU parity, full-generation capacity or a speedup.
 Rollback: stop the candidate process, select the original preset, unset host-pack
 variables and restart. Scratch is process-private, not a reusable model cache.
+
+### E107 validation status (12 December 2026)
+
+Variant f93cbe2 completed one 5-second 480p request under a 64GiB/no-swap cgroup: 1007.990s cold E2E including NAS reads and initial packing, 10.26–10.91s for each packed 50-block execution, and 17.885s video VAE. It closed 15.525GiB of owned Qwen packs and discarded 4.502GiB of private VAE sources, with no OOM or new Xid. This is not physical-64GB certification or a warm-throughput claim.
+
+Candidate 6ee8bfa bounds language-pack capacity to 0.576GiB versus 14.412GiB, uses meta layout scanning and an explicit cache policy. Actual conditioning and initial-noise SHA256 match the completed variant. Its independent monitor stopped during backbone preparation when a GPU-process query exceeded 10 seconds; full sampling and warm throughput remain unmeasured. No automatic retry, publishing or default change followed. See [sanitized validation](docs/validation/E107-host-lifecycle.json).

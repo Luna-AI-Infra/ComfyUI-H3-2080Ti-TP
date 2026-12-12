@@ -40,6 +40,13 @@ The portable launcher disables global TF32, FP16 reduced-precision reduction and
 
 ## Presets
 
+- `configs/performance-memory-balanced.json`: experimental phase ownership with
+  `H3_HOST_MEMORY_PROFILE=auto`. Below 160GiB effective total or 128GiB available,
+  select compact: disable original-weight pinning/preload, release Qwen packs
+  after encoding, discard superseded private staged-VAE blocks. Backbone pinned
+  packs, GPU prefetch and numerical switches stay unchanged. No scratch needed;
+  thresholds are not certified capacity limits. See [host memory](HOST_MEMORY.md).
+
 - `configs/performance-disk-packs.json`: experimental Linux host-memory mode with the same precision settings as performance, file-backed CPU packs and original-weight pinning disabled. Requires an explicit `H3_HOST_PACK_DIR`; no RAM preload. It changes storage/scheduling and may be much slower. CPU preparation validation is separate from full GPU generation; see [host memory](HOST_MEMORY.md).
 
 - `configs/conservative.json`: vendor FC2, fusion off, Kitchen plan baseline/shared-KV off, local VAE FFN FP32 accumulation, main internal output original. Change the graph's attention/precision options explicitly if you need a different quality control.

@@ -233,3 +233,13 @@ speed default and existing auto preset remain unchanged. CPU storage/budget
 checks do not establish GPU parity, full-generation capacity or a speedup.
 Rollback: stop the candidate process, select the original preset, unset host-pack
 variables and restart. Scratch is process-private, not a reusable model cache.
+
+### E107: phase ownership (12 December 2026)
+
+An opt-in memory-balanced profile releases completed Qwen CPU packs after synchronized stream closure and discards superseded transformer weights only in the private staged VAE. Source user models, backbone pinned packs, GPU prefetch and precision are preserved. CPU ownership and policy tests passed; latest-candidate generation and throughput validation stopped at a monitor failure. The startup auto thresholds are policy heuristics, not certified minimum RAM requirements. See [host memory](../HOST_MEMORY.md).
+
+### E107 validation status (12 December 2026)
+
+Variant f93cbe2 completed one 5-second 480p request under a 64GiB/no-swap cgroup: 1007.990s cold E2E including NAS reads and initial packing, 10.26–10.91s for each packed 50-block execution, and 17.885s video VAE. It closed 15.525GiB of owned Qwen packs and discarded 4.502GiB of private VAE sources, with no OOM or new Xid. This is not physical-64GB certification or a warm-throughput claim.
+
+Candidate 6ee8bfa bounds language-pack capacity to 0.576GiB versus 14.412GiB, uses meta layout scanning and an explicit cache policy. Actual conditioning and initial-noise SHA256 match the completed variant. Its independent monitor stopped during backbone preparation when a GPU-process query exceeded 10 seconds; full sampling and warm throughput remain unmeasured. No automatic retry, publishing or default change followed. See [sanitized validation](../validation/E107-host-lifecycle.json).
