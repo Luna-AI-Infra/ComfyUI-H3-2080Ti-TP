@@ -11,7 +11,8 @@
     "H3_HOST_PIN_MODE": "register",
     "H3_HOST_REGISTER_THREADS": "8",
     "H3_HOST_VAE_PACK_STORAGE": "disk",
-    "H3_HOST_SOURCE_STORAGE": "file"
+    "H3_HOST_SOURCE_STORAGE": "file",
+    "H3_HOST_RECLAIM_IDLE_VAE": "1"
   },
   "comfyui_args": [
     "--cache-classic",

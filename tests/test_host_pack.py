@@ -93,4 +93,12 @@ class HostPackTests(unittest.TestCase):
             backbone=self.H.allocate(8192,pin_memory=False);self.assertNotIn(id(backbone),self.H._mappings)
             del vae,backbone;gc.collect();self.assertFalse(list(Path(folder).iterdir()))
 
+    def test_reclaim_keeps_mapping_values_pointer_and_views(self):
+        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,{'H3_HOST_PACK_STORAGE':'disk','H3_HOST_PACK_DIR':folder}):
+            x=self.H.allocate(8192);x.fill_(37);view=x[128:1024];ptr=x.data_ptr()
+            self.assertTrue(self.H.reclaim(x));self.assertEqual(x.data_ptr(),ptr)
+            self.assertTrue(bool((view==37).all()))
+            self.assertTrue(list(Path(folder).glob('*.bin')))
+            del view,x;gc.collect();self.assertFalse(list(Path(folder).iterdir()))
+
 if __name__=='__main__':unittest.main()

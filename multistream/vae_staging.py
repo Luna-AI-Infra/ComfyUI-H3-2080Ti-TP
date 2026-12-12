@@ -1,6 +1,7 @@
 """Opt-in decoder-only CPU packing, last-use slot donation, and warm reuse.
 
-Owns a private VAE, never mutates the input VAE or global model-management APIs.
+Owns a private VAE; optional source backing rebinds the offloaded input decoder
+without changing its Parameter identity or bytes. No global management patch.
 Only the explicitly declared final Euler evaluation may donate a backbone slot.
 """
 import concurrent.futures,copy,functools,hashlib,json,os,threading,time
@@ -105,6 +106,9 @@ class Entry:
             for stream in self.streams:
                 if stream is not None:stream.synchronize()
             self.gpu=[None,None];self.views=[None,None];self.ready=[None,None];self.streams=[None,None];self.boundaries={}
+            if os.environ.get('H3_HOST_RECLAIM_IDLE_VAE','0')=='1' and self.packs:
+                from .host_pack import reclaim
+                for pack in self.packs:reclaim(pack.host)
     def decode(self,latent,ffn_fusion=None):
         with scope('vae_staging/wait_cpu'):self.cpu_future.result()
         model=self.local.first_stage_model
@@ -217,6 +221,9 @@ class H3LoadPipeline:
             from .host_source import offload_decoder
             with scope('vae_staging/offload_original_decoder'),torch.inference_mode():
                 moved=offload_decoder(vae.first_stage_model.decoder,source_dir)
+                if os.environ.get('H3_HOST_RECLAIM_IDLE_VAE','0')=='1':
+                    from .host_pack import reclaim
+                    reclaim(vae.first_stage_model.decoder._h3_host_source_backing['host'])
             log.info('[H3 host lifecycle] original VAE decoder source backed by file: %.3fGiB (0=already mapped)',moved/2**30)
         entry=obtain(vae,precision_mode,cache_generation)
         m=model.clone();opts=m.model_options.setdefault('transformer_options',{})

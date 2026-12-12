@@ -88,3 +88,15 @@ def flush(tensor,start=0,stop=None):
     stop=tensor.numel() if stop is None else stop
     begin=start//mmap.ALLOCATIONGRANULARITY*mmap.ALLOCATIONGRANULARITY
     if stop>begin:row[1].flush(begin,stop-begin)
+
+
+def reclaim(tensor):
+    """Drop idle clean file pages, only AFTER all consuming copy streams close."""
+    row=_mappings.get(id(tensor))
+    if row is None:return False
+    row[1].flush()
+    row[1].madvise(mmap.MADV_DONTNEED)
+    fd=os.open(row[2],os.O_RDONLY)
+    try:os.posix_fadvise(fd,0,0,os.POSIX_FADV_DONTNEED)
+    finally:os.close(fd)
+    return True
