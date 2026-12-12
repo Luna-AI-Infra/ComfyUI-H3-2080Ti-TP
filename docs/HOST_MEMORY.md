@@ -27,7 +27,7 @@ See [PyTorch's allocator documentation](https://docs.pytorch.org/docs/main/notes
 CPU configuration/override checks passed; large-allocation monitoring and video
 performance validation are pending. Existing allocator options are preserved;
 conflicting aliases or explicit pinned options are rejected. Thread counts are
-restricted to 1..128. Default mode is `inherited`; rollback selects the balanced
+restricted to powers of two in 1..128. Default mode is `inherited`; rollback selects the balanced
 preset and unsets host-pin options before restarting. Do not enable this inside
 an already initialized Torch process.
 

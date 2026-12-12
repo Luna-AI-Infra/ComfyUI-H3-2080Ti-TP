@@ -18,6 +18,7 @@ class MemoryTests(unittest.TestCase):
         first=env['PYTORCH_ALLOC_CONF'];M.configure_pinning(env);self.assertEqual(env['PYTORCH_ALLOC_CONF'],first)
         for bad in ({'H3_HOST_PIN_MODE':'bad'},
                     {'H3_HOST_PIN_MODE':'register','H3_HOST_REGISTER_THREADS':'0'},
+                    {'H3_HOST_PIN_MODE':'register','H3_HOST_REGISTER_THREADS':'3'},
                     {'H3_HOST_PIN_MODE':'register','PYTORCH_ALLOC_CONF':'pinned_use_cuda_host_register:False'},
                     {'H3_HOST_PIN_MODE':'register','PYTORCH_ALLOC_CONF':'a','PYTORCH_CUDA_ALLOC_CONF':'b'}):
             with self.assertRaises(ValueError):M.configure_pinning(bad)

@@ -9,7 +9,8 @@ def configure_pinning(env):
     if mode=='inherited':return {'mode':mode}
     if mode!='register':raise ValueError('H3_HOST_PIN_MODE must be inherited or register')
     threads=int(env.get('H3_HOST_REGISTER_THREADS','8'))
-    if not 1<=threads<=128:raise ValueError('H3_HOST_REGISTER_THREADS must be in 1..128')
+    if not 1<=threads<=128 or threads&(threads-1):
+        raise ValueError('H3_HOST_REGISTER_THREADS must be a power of two in 1..128')
     primary=env.get('PYTORCH_ALLOC_CONF','');legacy=env.get('PYTORCH_CUDA_ALLOC_CONF','')
     if primary and legacy and primary!=legacy:raise ValueError('Conflicting PyTorch allocator environment aliases')
     config=primary or legacy
