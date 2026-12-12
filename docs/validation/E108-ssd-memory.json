@@ -1,7 +1,7 @@
 {
   "experiment": "E108",
   "date": "2026-12-12",
-  "status": "stopped after hot2 GPU1 Xid13/43",
+  "status": "two protected full-workflow batches stopped with GPU1 Xid, despite passing short block diagnostics; capacity/performance target incomplete",
   "platform": {
     "gpu": "2 x RTX 2080 Ti 22GB",
     "interconnect": "NVLink NV2",
@@ -106,7 +106,7 @@
     "Longer/higher-resolution video tests not run",
     "Sampler finite flags and noise hashes from old collector are invalid empty evidence; see correction",
     "Raw decoded video/audio finite evidence remains valid; not subjective-quality proof",
-    "Optional file-backed VAE source/pack/reclaim changes are not GPU validated or default",
+    "Optional file-backed VAE source/pack/reclaim changes completed2 GPU videos, failed hot2; not stable/default",
     "E106 production remains paused; no publish/push"
   ],
   "real_vae_source_cpu": {
@@ -116,5 +116,100 @@
     "gpu_initialized": false,
     "repeat_mapping_bytes": 0,
     "tensor_count": 477
+  },
+  "file_backed_followup": {
+    "experiment": "E108",
+    "case": "compact-ssd64-filevae-coldhot-attempt1",
+    "commit": "06f50f3",
+    "status": "stopped on new GPU1 Xid13/43 / CUDA illegal instruction at hot2 fifth step; no retry",
+    "results": [
+      {
+        "run": "cold",
+        "e2e_seconds": 764.122,
+        "conditioning_seconds": 105.23418924900011,
+        "sampler_seconds": 396.1043662740001,
+        "video_vae_seconds": 18.934176148000006,
+        "audio_vae_seconds": 0.8795443330000126,
+        "output_seconds": 8.330024920999676
+      },
+      {
+        "run": "hot1",
+        "e2e_seconds": 294.549,
+        "conditioning_seconds": 159.43423549500017,
+        "sampler_seconds": 107.65480644399986,
+        "video_vae_seconds": 17.8947536820001,
+        "audio_vae_seconds": 0.6108707990001676,
+        "output_seconds": 8.152548260000003
+      }
+    ],
+    "sampled_anon_peak_gib": 46.66749572753906,
+    "previous_register_only_sampled_anon_peak_gib": 63.24662399291992,
+    "observed_anon_peak_reduction_gib": 16.57912826538086,
+    "sampled_cgroup_peak_gib": 64.0,
+    "memory_events": "low 0\nhigh 0\nmax 302405\noom 0\noom_kill 0\n",
+    "host_allocator": "allocated_bytes.current about32GiB versus40GiB before. active_bytes counters include negative freed values and are not used as physical-memory proof",
+    "fault_beijing_time": "2026-12-12T21:27:42.931179+08:00",
+    "allocator_last": {
+      "unix": 1797082062.7767131,
+      "devices": [
+        {
+          "device": 0,
+          "retries": 0,
+          "ooms": 0,
+          "allocated": 14050831872,
+          "reserved": 18473811968
+        },
+        {
+          "device": 1,
+          "retries": 0,
+          "ooms": 0,
+          "allocated": 12476369408,
+          "reserved": 16724787200
+        }
+      ]
+    },
+    "noise_equal_nonempty": true,
+    "conditioning_equal_nonempty": true,
+    "sampler_steps_verified": {
+      "cold": 8,
+      "hot1": 8,
+      "hot2": 4
+    },
+    "repeated_pattern": "Both register-only before reboot and file-backed after reboot: cold/hot1 succeed, hot2 has4 finite callbacks then GPU1 Xid13/43; matching ESR fields observed, origin kernel unresolved",
+    "limits": [
+      "Short diagnostic uses resident dense Flash block without Turbo LoRA; not production Kitchen/LoRA/streaming warm reuse",
+      "No matched speed160 control, longer/higher-res, physical64GB certification or full-quality guarantee",
+      "Old/new rows have different boot and corrected tensor inspection; no strict speed ratio",
+      "File-backed cache reduced anonymous memory but did not establish low-loss end-to-end speed; keep optional, not default"
+    ],
+    "next_diagnostic": "After separate recovery authorization: full-workflow H3_TP_DIAGNOSTIC_SYNC=1 logs rank/block/stage; capture actual conditioning/latents; reverse physical GPU visibility to distinguish physical-card from rank/stream path. No more unchanged normal reruns before localization.",
+    "quality": {
+      "scope": "cold versus hot1 SAME candidate only; raw124-frame decoder sampled at8indices, not full clip; audio numeric full waveform; no subjective rating/listening/CER",
+      "indices": [
+        0,
+        18,
+        35,
+        53,
+        70,
+        88,
+        105,
+        123
+      ],
+      "video": {
+        "exact": false,
+        "max_abs": 0.9029021263122559,
+        "rmse": 0.08384492806056514,
+        "relative_rmse": 0.13397261073757208,
+        "psnr_data_range1_db": 21.530464071278598
+      },
+      "audio": {
+        "exact": false,
+        "max_abs": 0.11299814470112324,
+        "rmse": 0.005295945512614513,
+        "relative_rmse": 0.3570929661373906,
+        "psnr_data_range1_db": 45.521129835765095
+      },
+      "cuda_initialized": false
+    }
   }
 }

@@ -199,4 +199,9 @@ Qwen和准备VAE packs放SSD；主干整份分配能放进剩余额度才走RAM�
 
 ### E108：SSD与受限内存后续（2026-12-12）
 
-五份权重迁入并校验本地SSD后，39074f0显式注册式锁页分配在64GiB/no-swap完成5秒480p首次/热跑：**589.795 / 225.583秒端到端**。热跑编码/采样/视频VAE为107.959/91.103/16.924秒。下一轮热跑GPU1出现Xid13/43及CUDA illegal instruction，整组停止，allocator OOM/retry为0；不能当长队列稳定或物理64GB认证。速度档匹配对照、更长/更高分辨率均未测。可选VAE精确文件来源/pack后备及闲置页回收仅CPU证据，不是默认。旧空噪声/逐步sampler记录不证明一致性或有限值，真实解码浮点媒体检查仍有效。见[脱敏结果](docs/validation/E108-ssd-memory.json)。
+五份权重迁入并校验本地SSD后，39074f0显式注册式锁页分配在64GiB/no-swap完成5秒480p首次/热跑：**589.795 / 225.583秒端到端**。热跑编码/采样/视频VAE为107.959/91.103/16.924秒。下一轮热跑GPU1出现Xid13/43及CUDA illegal instruction，整组停止，allocator OOM/retry为0；不能当长队列稳定或物理64GB认证。速度档匹配对照、更长/更高分辨率均未测。可选VAE精确文件来源/pack后备及闲置页回收已有两条完整GPU成片，但连续请求验收失败，不是默认。旧空噪声/逐步sampler记录不证明一致性或有限值，真实解码浮点媒体检查仍有效。见[脱敏结果](docs/validation/E108-ssd-memory.json)。
+
+
+### E108：SSD后备实测补充
+
+文件后备候选06f50f3完成64GiB/no-swap首次764.122秒、热跑294.549秒，匿名内存采样峰值约63.247→46.667GiB。热跑编码159.434、sampler107.655、视频VAE17.895秒，尚未达到低损耗目标；下一轮第5步再次GPU1 Xid13/43/illegal instruction停组。4组短dense Flash/no-LoRA block通过不能替代生产Kitchen/LoRA/streaming验证。新采集器证实三轮非空noise/conditioning一致，成功轮各8步与失败轮前4步有限；两份媒体完整解码通过。同输入重复抽样8帧PSNR21.530dB，音频RMSE0.005296，并非逐值一致；原因未隔离，不能称质量无损。该策略不作为速度默认，无匹配speed或长/高分辨率结果。详见[脱敏完整证据](docs/validation/E108-ssd-memory.json)。

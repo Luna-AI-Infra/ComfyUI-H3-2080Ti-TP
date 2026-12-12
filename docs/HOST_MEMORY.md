@@ -236,3 +236,12 @@ speed default and existing auto preset remain unchanged. CPU storage/budget
 checks do not establish GPU parity, full-generation capacity or a speedup.
 Rollback: stop the candidate process, select the original preset, unset host-pack
 variables and restart. Scratch is process-private, not a reusable model cache.
+
+## E108 measured file-backed status
+
+The optional policy completed two 480p/5s requests under a64GiB/no-swap quota,
+but failed the third with GPU1 Xid13/43. Anonymous peak fell by about16.6GiB
+versus the earlier observed run; hot E2E was294.549s, so it is NOT recommended
+as a speed preset or a certified64GB solution. Original source files and video
+outputs are retained. Native GPU fallback, longer/higher-resolution capacity,
+and a matched roomy speed control remain unvalidated. See sanitized E108 JSON.
