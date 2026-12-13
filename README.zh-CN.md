@@ -204,14 +204,20 @@ Qwen和准备VAE packs放SSD；主干整份分配能放进剩余额度才走RAM�
 
 ### 实验性来源批量刷盘
 
-显式 `H3_HOST_SOURCE_FLUSH=batch` 在原VAE来源复制完后统一刷盘，再提交参数映射；默认仍为 `per_tensor`。CPU字节、身份与写入失败事务检查通过，真实权重耗时及GPU接入未验收；暂存脏页可能增加。不是已证实加速，见[主机策略](docs/HOST_MEMORY.md)。
+显式 `H3_HOST_SOURCE_FLUSH=batch` 在原VAE来源复制完后统一刷盘，再提交参数映射；默认仍为 `per_tensor`。CPU字节、身份与写入失败事务检查通过，修正后的37d8d86已完成下方10次基线生成；暂存脏页可能增加，尚无孤立刷盘加速比。见[主机策略](docs/HOST_MEMORY.md)。
 
-Linux映射刷盘改为释放Python解释器锁的同步 `msync`，保留刷盘完成门禁和错误传播，让监控线程在SSD写入期间仍能运行，不放宽保护超时。CPU字节/错误/绑定检查通过，完整链路待验收。
+Linux映射刷盘改为释放Python解释器锁的同步 `msync`，保留刷盘完成门禁和错误传播，让监控线程在SSD写入期间仍能运行，不放宽保护超时。17项Linux CPU检查和10次基线生成通过，后续驻留候选状态另列。
 
-可选 `H3_HOST_VAE_KEEP_GPU=1` 仅支持compact：成功解码后保留每卡约2.3GiB精确VAE分片，先压缩过大的捐赠缓冲，再释放CPU packs，目标减少本次分配器约8GiB锁页预留。会减少后续采样可用显存；压缩前检查2GiB余量，不捕获/重试分配错误。CPU字节/forward/租约检查通过，完整GPU验收待测；默认关闭，见[主机策略](docs/HOST_MEMORY.md)。
+可选 `H3_HOST_VAE_KEEP_GPU=1` 仅支持compact：成功解码后保留每卡约2.3GiB精确VAE分片，先压缩过大的捐赠缓冲，再释放CPU packs。全pack字节一致、预留40→32GiB已实测，但热复用GPU1 Xid13/43，整组失败，保持关闭。会减少后续可用显存；压缩前检查2GiB余量，不捕获/重试分配错误。见[主机策略](docs/HOST_MEMORY.md)。
 
 独立 `H3_HOST_QWEN_RELEASE_VISION=1` 在compact视觉pack的H2D事件完成后释放CPU来源，保留GPU字节及布局供本次其余参考图复用，原参数照常恢复。目标减少语言编码阶段约2GiB临时锁页预留。CPU实际forward/复用/失败检查通过，GPU待验收，默认关闭。
 
 ### E108：SSD后备实测补充
 
 文件后备候选06f50f3完成64GiB/no-swap首次764.122秒、热跑294.549秒，匿名内存采样峰值约63.247→46.667GiB。热跑编码159.434、sampler107.655、视频VAE17.895秒，尚未达到低损耗目标；下一轮第5步再次GPU1 Xid13/43/illegal instruction停组。4组短dense Flash/no-LoRA block通过不能替代生产Kitchen/LoRA/streaming验证。新采集器证实三轮非空noise/conditioning一致，成功轮各8步与失败轮前4步有限；两份媒体完整解码通过。同输入重复抽样8帧PSNR21.530dB，音频RMSE0.005296，并非逐值一致；原因未隔离，不能称质量无损。该策略不作为速度默认，无匹配speed或长/高分辨率结果。详见[脱敏完整证据](docs/validation/E108-ssd-memory.json)。
+
+### 2026-12-13 内存链路复核
+
+37d8d86在每卡200W下完成10次受保护生成。128GiB热E2E：480p/5秒 **133.192–136.474秒**、480p/10秒 **279.081秒**、1280×736/5秒 **297.027秒**。64GiB对照5秒为 **248.950/272.095秒**：编码124.432/145.537秒，每轮约16.66GB SSD回读；sampler/VAE仍约96–99/18秒。已能运行，但低损耗64GB目标未完成；不同尺寸/分组不算严格加速比。
+
+773c4a1可选GPU VAE缓存已验证全部CPU/压缩前后GPU pack字节一致，host allocator预留实测 **40→32GiB**，但hot1第3步GPU1 Xid13/43/illegal instruction，整组重复验收失败。最后GPU1为51°C、约8GB显存空闲，allocator OOM/retry0，原因未隔离。cold含全SHA及额外重解，不能作为普通速度；同latent VAE也非逐值一致，不声称无损。**驻留开关继续关闭，不推荐默认启用。** f219fd9视觉释放仅CPU通过，60GiB及CUDA事件trace未运行。新增开关仍默认关闭。见[脱敏结果](docs/validation/E108-memory-chain-20261213.json)。

@@ -224,22 +224,25 @@ With all five checkpoints on a verified local SSD, the explicit registered-pinne
 
 Optional `H3_HOST_SOURCE_FLUSH=batch` performs one final flush before committing
 file-backed original VAE sources; `per_tensor` remains the default. CPU byte,
-identity and failure-atomicity fixtures passed. Real checkpoint timing and GPU
-integration are pending; increased transient dirty pages may affect RAM usage.
+identity and failure-atomicity fixtures passed. The corrected `37d8d86` chain
+completed ten baseline generations; no isolated flush speedup is established.
+Increased transient dirty pages may affect RAM usage.
 This is not an established acceleration. See [host policies](docs/HOST_MEMORY.md).
 
 Linux mapped-source flushes now call synchronous `msync` with the Python GIL
 released. This preserves the completed-write barrier and error propagation
 while allowing monitoring threads to run during SSD I/O; no safety timeout is
-relaxed. CPU byte/error/binding tests pass; full-workflow validation is pending.
+relaxed. Seventeen Linux CPU checks and ten protected baseline generations
+passed; see the dated acceptance update below.
 
 Optional `H3_HOST_VAE_KEEP_GPU=1` in compact mode retains exact prepared decoder
 shards on GPU after a successful decode, then releases their CPU pack copies.
 Oversized donated buffers are compacted first. This targets the observed 8GiB
 CPU pinned reserve at the cost of about 2.3GiB per GPU between requests. It can
 reduce available sampler VRAM; admission reserves 2GiB before compaction and
-does not catch/retry allocation errors. CPU byte/forward/lifecycle tests pass;
-full-GPU acceptance is pending. Default is off; see [host policy](docs/HOST_MEMORY.md).
+does not catch/retry allocation errors. Full pack bytes matched and host reserve
+fell 40→32GiB, but hot reuse failed with GPU1 Xid13/43. Keep it off; see
+[host policy](docs/HOST_MEMORY.md).
 
 `H3_HOST_QWEN_RELEASE_VISION=1` separately frees the compact encoder's CPU vision
 pack after its H2D event completes. GPU bytes/layout remain for later reference
@@ -250,3 +253,22 @@ forward/reuse/failure tests pass; GPU validation is pending. Default is off.
 ### E108: measured file-backed follow-up
 
 Candidate `06f50f3` completed cold/hot1 videos under a 64GiB/no-swap quota in **764.122 / 294.549 seconds**. Sampled anonymous peak fell from 63.247 to 46.667GiB, but low-loss end-to-end speed was not achieved: hot conditioning/sampler/video VAE took 159.434 / 107.655 / 17.895 seconds. Hot2 again stopped at its fifth step with GPU1 Xid13/43 and an illegal instruction. Passing four short resident dense-Flash/no-LoRA block diagnostics does not certify production Kitchen/LoRA/streaming reuse. The corrected collector proves nonempty noise/conditioning parity across three requests, eight finite callbacks per success and four before failure; both completed media decode. Same-input repeats differ: sampled raw-frame PSNR 21.530dB, audio RMSE 0.005296. The cause is unresolved; do not claim lossless output or subjective quality. This optional policy is not a speed default; matched speed/long/high-resolution tests remain unrun. See [sanitized evidence](docs/validation/E108-ssd-memory.json).
+
+### 2026-12-13 memory-chain follow-up
+
+Candidate `37d8d86` completed ten protected generations at 200W/GPU. Hot E2E:
+480p/5s **133.192–136.474s** (128GiB), 480p/10s **279.081s** and
+1280×736/5s **297.027s** (128GiB). The 64GiB 480p/5s control completed in
+**248.950/272.095s**: encoding took 124.432/145.537s and reread about 16.66GB
+from SSD, while sampler/VAE remained about 96–99/18s. It runs, but the low-loss
+64GB target is incomplete. Different shapes/groups are not strict speed ratios.
+
+The optional GPU-VAE candidate `773c4a1` proved complete CPU/GPU pack byte
+parity and released measured host allocator reserve **40→32GiB**, then failed
+hot1 at its third sampling step with GPU1 Xid13/43 and an illegal instruction.
+No allocator OOM/retry was observed; the last GPU1 sample was 51°C with about
+8GB free VRAM. Cause is unresolved. Its cold success includes checksum and an
+extra decode and is not ordinary performance. Same-latent VAE outputs differ;
+no lossless claim. **Keep GPU VAE retention off; queue acceptance failed.**
+Vision-release `f219fd9`, 60GiB headroom and CUDA-event traces remain GPU-untested.
+New flags remain off by default. See [sanitized results](docs/validation/E108-memory-chain-20261213.json).

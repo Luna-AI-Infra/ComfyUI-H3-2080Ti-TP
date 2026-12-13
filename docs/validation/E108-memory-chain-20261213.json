@@ -1,0 +1,26 @@
+{
+  "status": "baseline chain accepted in ten requests; GPU VAE cache candidate stopped with GPU1 Xid; low-loss 64GB goal incomplete",
+  "platform": {"board": "X9DAi", "cpu": "dual Xeon E5-2620 v2", "installed_ram_gib": 256, "gpu": "2 x RTX 2080 Ti 22GB", "interconnect": "NVLink NV2", "storage": "verified local SATA SSD checkpoints"},
+  "software": {"os": "Ubuntu 22.04.5", "kernel": "5.15.0-208-generic", "driver": "595.112.07", "python": "3.11.16", "torch": "2.11.0+cu130", "comfyui": "0.42.0"},
+  "protocol": {"seed": 231058, "steps": 8, "sampler": "Euler", "power_w_per_gpu": [200, 200], "swap": false, "same_original_prompt_and_references": true, "private_media_redistributed": false, "attention": "Kitchen keep=0.5", "runtime_lora": "Turbo v4 step600 EMA, FP32", "video_vae": "TP2 FP16 with existing FP16 FFN accumulation", "timing": "execution_start to execution_success; normal collectors include node synchronization, finite checks and tensor hashes; excludes startup/queue"},
+  "baseline_commit": "37d8d8619754c96a8a08132d032083e9034bf802",
+  "baseline_cases": [
+    {"quota_gib": 128, "width": 864, "height": 480, "requested_frames": 124, "output_seconds": 5, "tokens": 17129, "groups": 5, "cold_e2e_s": 643.005, "hot_e2e_s": [133.192, 136.474], "hot_encoder_s": [9.138, 9.160], "hot_sampler_s": [96.217, 99.728], "hot_video_vae_s": [18.127, 18.036]},
+    {"quota_gib": 128, "width": 864, "height": 480, "requested_frames": 244, "output_seconds": 10, "tokens": 33781, "groups": 9, "cold_e2e_s": 857.121, "hot_e2e_s": [279.081], "hot_encoder_s": [9.380], "hot_sampler_s": [213.116], "hot_video_vae_s": [37.096]},
+    {"quota_gib": 128, "width": 1280, "height": 736, "requested_frames": 124, "output_seconds": 5, "tokens": 36888, "groups": 9, "cold_e2e_s": 800.929, "hot_e2e_s": [297.027], "hot_encoder_s": [10.734], "hot_sampler_s": [235.840], "hot_video_vae_s": [32.433]},
+    {"quota_gib": 64, "width": 864, "height": 480, "requested_frames": 124, "output_seconds": 5, "tokens": 17129, "groups": 5, "cold_e2e_s": 722.730, "hot_e2e_s": [248.950, 272.095], "hot_encoder_s": [124.432, 145.537], "hot_sampler_s": [96.241, 98.524], "hot_video_vae_s": [18.154, 18.146], "encoder_counter_window_ssd_read_bytes": [16664637440, 16659296256], "anonymous_peak_gib": 55.327, "cgroup_total_peak_gib": 64.0}
+  ],
+  "baseline_safety": {"complete_generations": 10, "new_xid_observed": false, "allocator_oom_or_retry": false, "cgroup_oom_kill": false, "full_media_decode_passed": true, "pre_clamp_vae_finite_checked": true},
+  "gpu_vae_candidate": {
+    "commit": "773c4a12340fdd0f9fa531ca1b04f0793ad2f1bd", "flag": "H3_HOST_VAE_KEEP_GPU", "default": "0", "acceptance_passed": false,
+    "quota_gib": 64, "groups": 5, "cold_e2e_s": 782.298, "cold_is_diagnostic": true,
+    "cold_extra": "entire CPU/stagedGPU/compactedGPU pack SHA256 plus an additional identical-latent VAE decode",
+    "entire_pack_bytes_equal": true, "rank_pack_bytes": [2430346768, 2417623936], "host_allocator_reserved_gib_before_after": [40.0, 32.0],
+    "fixed_latent_repeat": {"finite": true, "exact": false, "rmse": 0.006000536493957043, "relative_rmse": 0.009600335605942631, "max_abs": 0.8695785999298096, "scope": "observational numerical result; existing VAE also varies; no lossless claim"},
+    "hot1": {"completed": false, "completed_sampler_callbacks": 2, "failed_step_one_based": 3, "encoder_s": 124.707951286, "gpu_index": 1, "xid": [13, 43], "kernel_message": "Illegal Instruction Encoding", "exception": "CUDA illegal instruction then SIGABRT during cleanup", "last_temperature_c": 51, "last_free_vram_mib": 8026, "allocator_oom_or_retry": false},
+    "valid_complete_hot_measurement": false, "automatic_retry": false, "reset_or_reboot_after_error": false, "power_caps_restored_w": [250, 257]
+  },
+  "pending": {"vision_release_commit": "f219fd98ec93446ada70d2d39e4cbb9ddf8f5b27", "vision_flag": "H3_HOST_QWEN_RELEASE_VISION", "default": "0", "cpu_checks_passed": true, "gpu_submitted": false, "quota60_os_headroom_test_run": false, "cuda_event_timeline_run": false},
+  "quality_limits": "480p repeated main predictions can differ from step zero. The 720p pair had exact final latents/audio but differing decoded video, PSNR 51.645dB on eight raw frames. No subjective quality, listening, ASR or CER acceptance. No new approximation or precision change was introduced.",
+  "scope_limits": "Application quotas on a larger machine do not certify a physical 64GB host. SSD read counters are not DDR3/H2D bandwidth. Different sizes/groups/power or diagnostic overhead do not support strict speed ratios. GPU1 hardware/driver/kernel/lifetime cause is unresolved; new cache flags remain off and experimental."
+}

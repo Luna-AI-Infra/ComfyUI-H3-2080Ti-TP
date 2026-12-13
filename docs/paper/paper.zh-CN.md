@@ -247,3 +247,9 @@ Qwen和准备VAE packs放SSD；主干整份分配能放进剩余额度才走RAM�
 ### E108：SSD后备实测补充
 
 文件后备候选06f50f3完成64GiB/no-swap首次764.122秒、热跑294.549秒，匿名内存采样峰值约63.247→46.667GiB。热跑编码159.434、sampler107.655、视频VAE17.895秒，尚未达到低损耗目标；下一轮第5步再次GPU1 Xid13/43/illegal instruction停组。4组短dense Flash/no-LoRA block通过不能替代生产Kitchen/LoRA/streaming验证。新采集器证实三轮非空noise/conditioning一致，成功轮各8步与失败轮前4步有限；两份媒体完整解码通过。同输入重复抽样8帧PSNR21.530dB，音频RMSE0.005296，并非逐值一致；原因未隔离，不能称质量无损。该策略不作为速度默认，无匹配speed或长/高分辨率结果。详见[脱敏完整证据](../validation/E108-ssd-memory.json)。
+
+### 2026-12-13 内存链路实测更新
+
+37d8d86在每卡200W下完成10次生成。128GiB热E2E：480p5秒133.192/136.474秒、480p10秒279.081秒、1280×7365秒297.027秒。64GiB5秒为248.950/272.095秒；编码124.432/145.537秒、每次约16.66GB SSD回读，sampler/VAE仍96–99/18秒。低损耗64GB目标尚未达成，应用限额不等于物理64GB整机认证，不同尺寸/分组不算严格加速比。
+
+773c4a1 GPU VAE驻留已验证CPU/压缩前后GPU全部pack字节一致，host allocator预留40→32GiB；cold包含全SHA与额外重解且成功，但hot1第3步GPU1 Xid13/43/illegal instruction，重复验收失败，没有有效完整热性能。最后GPU1为51°C、空闲8026MiB、allocator0/0，硬件/驱动/代码生命周期原因未隔离，开关保持关闭。固定latent重解RMSE0.00600054、relative0.00960034、max0.869579，不称无损；原720p对照latent/音频一致而解码8帧PSNR51.645dB，也需进一步控制归因。f219fd9视觉释放仅CPU通过，60GiB/事件trace未运行。异常后不自动重试、reset或重启，未改默认/精度或发布。见[脱敏数据](../validation/E108-memory-chain-20261213.json)。

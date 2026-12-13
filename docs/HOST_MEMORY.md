@@ -287,3 +287,21 @@ versus the earlier observed run; hot E2E was294.549s, so it is NOT recommended
 as a speed preset or a certified64GB solution. Original source files and video
 outputs are retained. Native GPU fallback, longer/higher-resolution capacity,
 and a matched roomy speed control remain unvalidated. See sanitized E108 JSON.
+
+## 2026-12-13 acceptance update
+
+The GIL-safe source-flush baseline `37d8d86` completed ten full requests. Hot
+E2E under 128GiB was 133.192/136.474s for 480p/5s, 279.081s for 480p/10s and
+297.027s for 1280×736/5s. Under 64GiB, 480p/5s took 248.950/272.095s.
+Encoding reread about 16.66GB per request at 64GiB and dominated the slowdown.
+All ten had no new observed Xid/OOM/retry; this is not long-term stability or
+physical-64GB certification.
+
+GPU retention `773c4a1` released measured pinned reserve from 40 to 32GiB and
+preserved all pack bytes, but hot1 step 3 triggered GPU1 Xid13/43 and an illegal
+instruction. The last sample was 51°C with 8026MiB free, allocator retry/OOM 0;
+the cause remains unresolved. No valid complete hot time is available. Keep it
+off. Vision release `f219fd9` has only CPU validation; 60GiB, mixed-size and
+event profiling were not submitted after the fault. Same-latent decoder
+differences and subjective quality remain separate and unresolved. See
+[current sanitized evidence](validation/E108-memory-chain-20261213.json).

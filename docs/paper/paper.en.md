@@ -280,3 +280,27 @@ and real GPU performance still require validation. It is off by default.
 ### E108: measured file-backed follow-up
 
 Candidate `06f50f3` completed cold/hot1 videos under a 64GiB/no-swap quota in **764.122 / 294.549 seconds**. Sampled anonymous peak fell from 63.247 to 46.667GiB, but low-loss end-to-end speed was not achieved: hot conditioning/sampler/video VAE took 159.434 / 107.655 / 17.895 seconds. Hot2 again stopped at its fifth step with GPU1 Xid13/43 and an illegal instruction. Passing four short resident dense-Flash/no-LoRA block diagnostics does not certify production Kitchen/LoRA/streaming reuse. The corrected collector proves nonempty noise/conditioning parity across three requests, eight finite callbacks per success and four before failure; both completed media decode. Same-input repeats differ: sampled raw-frame PSNR 21.530dB, audio RMSE 0.005296. The cause is unresolved; do not claim lossless output or subjective quality. This optional policy is not a speed default; matched speed/long/high-resolution tests remain unrun. See [sanitized evidence](../validation/E108-ssd-memory.json).
+
+### 2026-12-13 measured memory-chain update
+
+At 200W per GPU, `37d8d86` completed ten requests. Hot E2E under 128GiB was
+133.192/136.474s for 480p/5s, 279.081s for 480p/10s and 297.027s for
+1280×736/5s. Under 64GiB, 480p/5s took 248.950/272.095s: encoding took
+124.432/145.537s with about 16.66GB physical SSD reads, while sampler/VAE stayed
+at 96–99/18s. The low-loss 64GB goal is not achieved. Application quotas do not
+certify a physical small host, and different sizes/groups do not establish
+strict speed ratios.
+
+GPU VAE retention `773c4a1` preserved every CPU/staged/compacted pack byte and
+reduced measured host allocator reserve from 40 to 32GiB. Its cold video
+succeeded with extra SHA and identical-latent decode overhead, but hot1 step 3
+failed with GPU1 Xid13/43 and an illegal instruction. The last GPU1 sample was
+51°C with 8026MiB free, allocator retry/OOM 0. Hardware, driver and code/lifetime
+causes remain unresolved. There is no complete hot measurement or queue
+acceptance; keep it off. Same-latent repeat RMSE 0.00600054, relative RMSE
+0.00960034 and maximum error 0.869579 do not establish lossless VAE output. The
+720p control had exact final latents/audio but nonexact decoded video
+(eight-frame PSNR 51.645dB), so attribution requires further controls. Vision
+release `f219fd9`, 60GiB and event traces remain GPU-untested. No precision or
+default change, or automatic retry, followed the fault. See
+[sanitized measurements](../validation/E108-memory-chain-20261213.json).
