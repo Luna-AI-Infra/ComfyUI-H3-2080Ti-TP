@@ -14,6 +14,7 @@ from .profile_e35 import scope,copy_span
 from .log import log
 from .host_pack import allocate, flush
 from .host_lifecycle import compact, discard_private_blocks
+from .segmented_host import SegmentedHost, enabled as segmented_enabled, write_field, copy_pack
 
 POOL=concurrent.futures.ThreadPoolExecutor(1,thread_name_prefix='h3-vae-cpu-pack')
 ENTRIES={};LOCK=threading.RLock()
@@ -39,12 +40,12 @@ class Pack:
         for name,t in boundary:
             offset=(offset+255)//256*256;size=t.numel()*t.element_size()
             self.boundary_layout.append((name,offset,size,t.dtype,tuple(t.shape)));offset+=size
-        self.host=allocate(offset,component='vae')
+        self.host=SegmentedHost(offset) if segmented_enabled() else allocate(offset,component='vae')
         for i,name,start,size,dtype,shape in self.layout:
-            self.host[start:start+size].view(dtype).view(shape).copy_(getattr(blocks[i],name))
+            write_field(self.host,start,size,dtype,shape,getattr(blocks[i],name))
             setattr(self.templates[i],name,None)
         tensors=dict(boundary)
-        for name,start,size,dtype,shape in self.boundary_layout:self.host[start:start+size].view(dtype).view(shape).copy_(tensors[name])
+        for name,start,size,dtype,shape in self.boundary_layout:write_field(self.host,start,size,dtype,shape,tensors[name])
         flush(self.host)
     def bind(self,buffer):
         blocks=[copy.copy(b) for b in self.templates]
@@ -95,7 +96,7 @@ class Entry:
             if buffer.numel()<pack.host.numel():return False
             stream=stream or torch.cuda.Stream(device=rank)
             with torch.cuda.stream(stream),copy_span('vae_staging/packed_h2d',torch.device('cuda',rank),stream,pack.host.numel()):
-                buffer[:pack.host.numel()].copy_(pack.host,non_blocking=True)
+                copy_pack(pack.host,buffer)
                 ready=torch.cuda.Event();ready.record(stream)
             views,boundaries=pack.bind(buffer)
             self.gpu[rank]=buffer;self.views[rank]=views;self.ready[rank]=ready;self.streams[rank]=stream

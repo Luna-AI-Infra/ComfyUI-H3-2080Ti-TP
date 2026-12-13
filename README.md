@@ -272,3 +272,7 @@ extra decode and is not ordinary performance. Same-latent VAE outputs differ;
 no lossless claim. **Keep GPU VAE retention off; queue acceptance failed.**
 Vision-release `f219fd9`, 60GiB headroom and CUDA-event traces remain GPU-untested.
 New flags remain off by default. See [sanitized results](docs/validation/E108-memory-chain-20261213.json).
+
+### Experimental segmented VAE host packs (CPU validation only)
+
+`H3_HOST_VAE_SEGMENTED=1` (default `0`) requires `H3_HOST_MEMORY_PROFILE=compact`, `H3_HOST_PACK_STORAGE=pinned`, and `H3_HOST_VAE_PACK_STORAGE=inherit`. Restart to change it. CPU packs use power-of-two pinned chunks of at most 1GiB, copied into the original contiguous GPU layout on the existing copy stream. Tensor dtypes, computation, GPU residency and precision options are unchanged; no disk fallback is added. For the measured two pack sizes, requested chunk bytes total 4.515GiB instead of an 8GiB power-of-two allocator request, a potential 3.485GiB saving. This is size accounting, not measured GPU allocator/E2E performance. CPU tests exercise actual Pack construction/binding, cross-chunk fields, forward parity, repeated copies, ownership and failure propagation. More H2D calls may affect performance; GPU acceptance and physical-64GB/no-reread validation remain pending. Disable with `H3_HOST_VAE_SEGMENTED=0` and restart. Generic diagnostics must iterate `pack.host.chunks` rather than assuming a single CPU Tensor; GPU packs stay contiguous.

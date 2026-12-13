@@ -221,3 +221,7 @@ Linux映射刷盘改为释放Python解释器锁的同步 `msync`，保留刷盘�
 37d8d86在每卡200W下完成10次受保护生成。128GiB热E2E：480p/5秒 **133.192–136.474秒**、480p/10秒 **279.081秒**、1280×736/5秒 **297.027秒**。64GiB对照5秒为 **248.950/272.095秒**：编码124.432/145.537秒，每轮约16.66GB SSD回读；sampler/VAE仍约96–99/18秒。已能运行，但低损耗64GB目标未完成；不同尺寸/分组不算严格加速比。
 
 773c4a1可选GPU VAE缓存已验证全部CPU/压缩前后GPU pack字节一致，host allocator预留实测 **40→32GiB**，但hot1第3步GPU1 Xid13/43/illegal instruction，整组重复验收失败。最后GPU1为51°C、约8GB显存空闲，allocator OOM/retry0，原因未隔离。cold含全SHA及额外重解，不能作为普通速度；同latent VAE也非逐值一致，不声称无损。**驻留开关继续关闭，不推荐默认启用。** f219fd9视觉释放仅CPU通过，60GiB及CUDA事件trace未运行。新增开关仍默认关闭。见[脱敏结果](docs/validation/E108-memory-chain-20261213.json)。
+
+### 实验性VAE分段锁页缓冲（仅CPU验证）
+
+`H3_HOST_VAE_SEGMENTED=1`，默认0；要求 `H3_HOST_MEMORY_PROFILE=compact`、`H3_HOST_PACK_STORAGE=pinned`、`H3_HOST_VAE_PACK_STORAGE=inherit`。更改后重启。将CPU权重分为不超过1GiB的2幂锁页块，在原copy stream上复制至原连续GPU布局，保持dtype、计算与GPU驻留策略，不新增磁盘回退。按已测两pack大小，块申请总计4.515GiB，替代原8GiB取整，理论省3.485GiB；这是字节预算，尚未实测GPU allocator/E2E。CPU已覆盖实际Pack构建/绑定、跨块字段、forward一致、重复复制、所有权和失败传播；新增H2D调用的速度影响、真实64GB和无权重回读待GPU验收。关闭设0并重启。外部诊断需遍历pack.host.chunks，不再假设CPU pack是单Tensor；GPU pack仍连续。

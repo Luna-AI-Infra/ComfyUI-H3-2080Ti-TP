@@ -253,3 +253,7 @@ Qwen和准备VAE packs放SSD；主干整份分配能放进剩余额度才走RAM�
 37d8d86在每卡200W下完成10次生成。128GiB热E2E：480p5秒133.192/136.474秒、480p10秒279.081秒、1280×7365秒297.027秒。64GiB5秒为248.950/272.095秒；编码124.432/145.537秒、每次约16.66GB SSD回读，sampler/VAE仍96–99/18秒。低损耗64GB目标尚未达成，应用限额不等于物理64GB整机认证，不同尺寸/分组不算严格加速比。
 
 773c4a1 GPU VAE驻留已验证CPU/压缩前后GPU全部pack字节一致，host allocator预留40→32GiB；cold包含全SHA与额外重解且成功，但hot1第3步GPU1 Xid13/43/illegal instruction，重复验收失败，没有有效完整热性能。最后GPU1为51°C、空闲8026MiB、allocator0/0，硬件/驱动/代码生命周期原因未隔离，开关保持关闭。固定latent重解RMSE0.00600054、relative0.00960034、max0.869579，不称无损；原720p对照latent/音频一致而解码8帧PSNR51.645dB，也需进一步控制归因。f219fd9视觉释放仅CPU通过，60GiB/事件trace未运行。异常后不自动重试、reset或重启，未改默认/精度或发布。见[脱敏数据](../validation/E108-memory-chain-20261213.json)。
+
+### 实验性VAE分段锁页缓冲（仅CPU验证）
+
+`H3_HOST_VAE_SEGMENTED=1`，默认0；要求 `H3_HOST_MEMORY_PROFILE=compact`、`H3_HOST_PACK_STORAGE=pinned`、`H3_HOST_VAE_PACK_STORAGE=inherit`。更改后重启。将CPU权重分为不超过1GiB的2幂锁页块，在原copy stream上复制至原连续GPU布局，保持dtype、计算与GPU驻留策略，不新增磁盘回退。按已测两pack大小，块申请总计4.515GiB，替代原8GiB取整，理论省3.485GiB；这是字节预算，尚未实测GPU allocator/E2E。CPU已覆盖实际Pack构建/绑定、跨块字段、forward一致、重复复制、所有权和失败传播；新增H2D调用的速度影响、真实64GB和无权重回读待GPU验收。关闭设0并重启。外部诊断需遍历pack.host.chunks，不再假设CPU pack是单Tensor；GPU pack仍连续。

@@ -22,6 +22,15 @@ def script(name):
 
 
 class SetupTests(unittest.TestCase):
+    def test_segmented_policy_rejects_invalid_combinations_before_torch(self):
+        launcher=script('launch_comfyui')
+        for profile,storage,flag,vae in [('speed','pinned','1','inherit'),('compact','pinned','bad','inherit'),('compact','disk','1','inherit'),('compact','pinned','1','disk')]:
+            with tempfile.TemporaryDirectory() as folder:
+                (Path(folder)/'main.py').write_text('# fixture');config=Path(folder)/'cfg.json'
+                config.write_text(json.dumps({'environment':dict(H3_HOST_MEMORY_PROFILE=profile,H3_HOST_PACK_STORAGE=storage,H3_HOST_VAE_SEGMENTED=flag,H3_HOST_VAE_PACK_STORAGE=vae,H3_HOST_PACK_DIR=folder)}))
+                with patch.dict(os.environ),patch.object(sys,'argv',['launcher','--comfyui',folder,'--config',str(config)]):
+                    with self.assertRaisesRegex(ValueError,'Segmented|SEGMENTED|Disk VAE'):launcher.main()
+
     def test_visual_release_policy_rejects_invalid_or_speed_before_torch(self):
         launcher=script('launch_comfyui')
         for profile,release in [('speed','1'),('compact','invalid')]:

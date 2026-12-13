@@ -83,6 +83,10 @@ def main():
     requested = os.environ.get('H3_HOST_PACK_STORAGE', 'pinned')
     pack_mode = select_pack_storage(memory, requested)
     os.environ['H3_HOST_PACK_STORAGE'] = pack_mode
+    segmented=os.environ.get('H3_HOST_VAE_SEGMENTED','0')
+    if segmented not in ('0','1'):raise ValueError('H3_HOST_VAE_SEGMENTED must be 0 or 1')
+    if segmented=='1' and (profile!='compact' or pack_mode!='pinned' or vae_storage!='inherit'):
+        raise ValueError('Segmented VAE packs require compact pinned RAM storage')
     print('[H3 host packs] requested=%s selected=%s (startup policy, not a capacity guarantee)' % (requested, pack_mode), flush=True)
     if requested == 'auto' and pack_mode == 'disk':
         config.setdefault('comfyui_args', [])
