@@ -22,6 +22,15 @@ def script(name):
 
 
 class SetupTests(unittest.TestCase):
+    def test_gpu_vae_retention_policy_rejects_invalid_or_speed_before_torch(self):
+        launcher=script('launch_comfyui')
+        for profile,keep in [('speed','1'),('compact','invalid')]:
+            with tempfile.TemporaryDirectory() as folder:
+                (Path(folder)/'main.py').write_text('# fixture');config=Path(folder)/'cfg.json'
+                config.write_text(json.dumps({'environment':{'H3_HOST_MEMORY_PROFILE':profile,'H3_HOST_VAE_KEEP_GPU':keep}}))
+                with patch.dict(os.environ),patch.object(sys,'argv',['launcher','--comfyui',folder,'--config',str(config)]):
+                    with self.assertRaisesRegex(ValueError,'compact|KEEP_GPU'):launcher.main()
+
     def test_compact_cache_choice_and_explicit_override(self):
         launcher=script('launch_comfyui')
         torch=types.SimpleNamespace(_C=types.SimpleNamespace(_host_emptyCache=lambda:None),

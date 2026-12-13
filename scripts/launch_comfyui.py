@@ -47,6 +47,10 @@ def main():
     profile = select_lifecycle(memory, os.environ.get('H3_HOST_MEMORY_PROFILE', 'speed'))
     os.environ['H3_HOST_MEMORY_PROFILE'] = profile
     print('[H3 host lifecycle] selected=' + profile, flush=True)
+    keep_vae=os.environ.get('H3_HOST_VAE_KEEP_GPU','0')
+    if keep_vae not in ('0','1'):raise ValueError('H3_HOST_VAE_KEEP_GPU must be 0 or 1')
+    if keep_vae=='1' and profile!='compact':
+        raise ValueError('GPU-only VAE cache requires compact host profile')
     vae_storage=os.environ.get('H3_HOST_VAE_PACK_STORAGE','inherit')
     source_storage=os.environ.get('H3_HOST_SOURCE_STORAGE','original')
     if vae_storage not in ('inherit','disk') or source_storage not in ('original','file'):

@@ -57,6 +57,7 @@ class Entry:
         engine_kwargs(mode) # Reject unsupported policies before starting background work.
         self.path=path;self.mode=mode;self.key=key;self.lock=threading.RLock()
         self.gpu=[None,None];self.views=[None,None];self.ready=[None,None];self.streams=[None,None]
+        self.cached_gpu=False;self.invalidated=False;self.decoding=False
         self.boundaries={};self.local=None;self.packs=None;self.cpu_future=POOL.submit(self.build)
     def build(self):
         with scope('vae_staging/cpu_build'),torch.inference_mode(),torch.device('cpu'):
@@ -106,13 +107,16 @@ class Entry:
             for stream in self.streams:
                 if stream is not None:stream.synchronize()
             self.gpu=[None,None];self.views=[None,None];self.ready=[None,None];self.streams=[None,None];self.boundaries={}
+            self.cached_gpu=False
+            if self.packs and any(p.host is None for p in self.packs):self.invalidated=True
             if os.environ.get('H3_HOST_RECLAIM_IDLE_VAE','0')=='1' and self.packs:
                 from .host_pack import reclaim
-                for pack in self.packs:reclaim(pack.host)
+                for pack in self.packs:
+                    if pack.host is not None:reclaim(pack.host)
     def decode(self,latent,ffn_fusion=None):
         with scope('vae_staging/wait_cpu'):self.cpu_future.result()
         model=self.local.first_stage_model
-        saved=[];engine=None
+        saved=[];engine=None;success=False;self.decoding=True
         try:
             with scope('vae_staging/load_remaining'):
                 for rank in (0,1):self.stage_rank(rank)
@@ -137,24 +141,30 @@ class Entry:
                 result=pixels.to(self.local.output_device).movedim(1,-1)
                 if result.ndim==5:result=result.reshape(-1,*result.shape[-3:])
                 for rank in (0,1):torch.cuda.synchronize(rank)
+                success=True
                 return result
         finally:
             for target,field,tensor in saved:target[field]=tensor
             # Engine.__exit__ closes its worker pool; direct exceptions before
             # entering the context still need a pool cleanup.
             if engine is not None:engine.pool.shutdown(wait=True)
-            self.release_gpu()
+            self.decoding=False
+            from .vae_gpu_cache import retain
+            if not success or not retain(self,mm.get_free_memory):self.release_gpu()
 
 def obtain(vae,mode,generation=0):
     key,path=key_for(vae,mode,generation)
     with LOCK:
         entry=ENTRIES.get(key)
+        if entry is not None and entry.invalidated:
+            del ENTRIES[key];entry=None
         if entry is None:
             # One private prepared decoder is retained; do not discard an active
             # entry. Single Comfy queue serializes normal sampler ownership.
             for old in ENTRIES.values():
-                if not old.cpu_future.done() or any(x is not None for x in old.gpu):
+                if not old.cpu_future.done() or old.decoding or (any(x is not None for x in old.gpu) and not old.cached_gpu):
                     raise RuntimeError('Previous VAE staging entry still in use')
+            for old in ENTRIES.values():old.release_gpu()
             ENTRIES.clear();entry=Entry(path,mode,key);ENTRIES[key]=entry
             log.info('[H3 Load] VAE CPU cache MISS')
         else:log.info('[H3 Load] VAE CPU cache HIT')
@@ -163,6 +173,7 @@ def obtain(vae,mode,generation=0):
 def donate(key,rank,bank,used_slot):
     entry=ENTRIES.get(key)
     if entry is None or not entry.can_stage():return False
+    if entry.cached_gpu:return False  # Already staged; CPU packs were released.
     # All unused slots have reached their last use on the final group.
     # A small group may not fit the decoder: release obsolete slots first,
     # then allocate a decoder buffer, instead of silently losing overlap.

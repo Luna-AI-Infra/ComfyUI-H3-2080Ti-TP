@@ -263,6 +263,14 @@ The subsequent Linux flush fix calls typed synchronous `msync` through
 error semantics remain intact, and monitoring thresholds are unchanged. CPU
 file-byte, binding, range and failure tests pass; GPU integration is pending.
 
+An independent compact-mode candidate, `H3_HOST_VAE_KEEP_GPU=1`, retains exact
+prepared VAE GPU shards after successful decoding and releases their CPU packs.
+Oversized donated buffers are compacted before the transactional ownership
+change, with a 2GiB pre-allocation reserve per GPU. It targets the observed 8GiB
+CPU pinned reserve at approximately 2.3GiB retained VRAM per rank. Byte/forward,
+failure and lease CPU tests pass, but GPU acceptance and throughput are pending.
+It is off by default and does not change precision or retry failed workloads.
+
 ### E108: measured file-backed follow-up
 
 Candidate `06f50f3` completed cold/hot1 videos under a 64GiB/no-swap quota in **764.122 / 294.549 seconds**. Sampled anonymous peak fell from 63.247 to 46.667GiB, but low-loss end-to-end speed was not achieved: hot conditioning/sampler/video VAE took 159.434 / 107.655 / 17.895 seconds. Hot2 again stopped at its fifth step with GPU1 Xid13/43 and an illegal instruction. Passing four short resident dense-Flash/no-LoRA block diagnostics does not certify production Kitchen/LoRA/streaming reuse. The corrected collector proves nonempty noise/conditioning parity across three requests, eight finite callbacks per success and four before failure; both completed media decode. Same-input repeats differ: sampled raw-frame PSNR 21.530dB, audio RMSE 0.005296. The cause is unresolved; do not claim lossless output or subjective quality. This optional policy is not a speed default; matched speed/long/high-resolution tests remain unrun. See [sanitized evidence](../validation/E108-ssd-memory.json).

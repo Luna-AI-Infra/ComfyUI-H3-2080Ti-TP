@@ -33,6 +33,23 @@ monitoring threads. Both source flush modes use the corrected binding, as does
 idle-page reclamation. CPU tests cover file bytes, range validation, pointer
 width, errno propagation and failed-write atomicity. This is a responsiveness
 fix, not permission to increase monitoring timeouts or a proven speed gain.
+
+`H3_HOST_VAE_KEEP_GPU=1` is a separate opt-in compact-mode cache policy. After
+a successful decode and completed consuming/copy streams, both GPU byte packs
+are retained and CPU pack storage is released, including idle pinned-allocator
+blocks. Oversized donated backbone buffers are first copied into exact-length
+GPU buffers; copy failure commits neither rank and preserves CPU sources.
+Compaction is declined before allocation if either rank cannot preserve a 2GiB
+working reserve. Allocation errors propagate; no retry or precision fallback.
+The observed two ~2.25GiB packs reserve 8GiB on this host allocator; the policy
+targets that CPU duplicate, at ~2.3GiB live GPU memory per rank between requests.
+This changes capacity available to later samplers; it is not a universal preset.
+Idle GPU caches can be replaced by a different decoder. Errors/cancellation
+release GPU leases and invalidate absent CPU sources; a new explicit invocation
+rebuilds the entry. Native original source/fallback remains available. No
+automatic failed-workload retry is added. CPU exact-byte/forward and ownership
+tests pass; real GPU throughput/capacity are unverified. Unset the flag and
+restart to roll back; the original off policy and math defaults are unchanged.
 `H3_HOST_RECLAIM_IDLE_VAE=1` releases clean idle mapped pages after source
 rebinding and after prepared-pack consuming copy streams have synchronized.
 It preserves the mapping and bytes; later access faults pages back from SSD.
