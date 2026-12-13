@@ -20,6 +20,37 @@ spec.loader.exec_module(M)
 
 
 class LifecycleTests(unittest.TestCase):
+    def test_visual_source_release_keeps_gpu_bytes_forward_and_second_image_reuse(self):
+        comfy=types.ModuleType('comfy');comfy.__path__=[];mm=types.ModuleType('comfy.model_management')
+        with patch.dict(sys.modules,{'comfy':comfy,'comfy.model_management':mm}):
+            Q=importlib.import_module('lifecycle_test.qwen_stream')
+        visual=torch.nn.Linear(4,3);transformer=types.SimpleNamespace(visual=visual)
+        entry=types.SimpleNamespace(nranks=1,bytes=0,visual_pack=None)
+        session=Q.Session(transformer,entry);session.devices=[torch.device('cpu')]
+        x=torch.randn(2,4);expected=visual(x).detach();identity=id(visual.weight);events=[]
+        class Ready:
+            def record(self,stream):events.append('record')
+            def synchronize(self):
+                self_outer.assertIsNotNone(entry.visual_pack.host);events.append('copy_done')
+        self_outer=self
+        with patch.dict(os.environ,{'H3_HOST_MEMORY_PROFILE':'compact','H3_HOST_QWEN_RELEASE_VISION':'1'}),patch.object(Q,'allocate',side_effect=lambda n,**kw:torch.empty(n,dtype=torch.uint8)),patch.object(torch.cuda,'Event',side_effect=Ready),patch.object(torch.cuda,'current_stream',return_value=object()),patch.object(H,'trim_idle_pinned',side_effect=lambda:events.append('trim')),patch.object(Q,'Pack',wraps=Q.Pack) as build:
+            first=session.visual(visual.forward,x);second=session.visual(visual.forward,x)
+            self.assertTrue(torch.equal(first,expected));self.assertTrue(torch.equal(second,expected))
+            self.assertEqual(build.call_count,1);self.assertIsNone(entry.visual_pack.host)
+            self.assertEqual(id(visual.weight),identity);self.assertEqual(events,['record','copy_done','trim'])
+            Q.CACHE=entry;session.visual_buffer=None
+            with patch.object(Q,'trim_idle_pinned'):self.assertEqual(Q.release_completed(entry,session),0)
+        self.assertFalse(torch.cuda.is_initialized())
+
+    def test_failed_visual_copy_fence_does_not_release_cpu_source(self):
+        source=torch.ones(32,dtype=torch.uint8);pack=types.SimpleNamespace(host=source)
+        def failed():raise RuntimeError('copy fence failed')
+        with patch.object(H,'trim_idle_pinned') as trim:
+            with self.assertRaisesRegex(RuntimeError,'copy fence failed'):
+                H.release_pack_after_copy(pack,types.SimpleNamespace(synchronize=failed))
+            trim.assert_not_called()
+        self.assertIs(pack.host,source)
+
     def test_layer_sources_do_not_pack_all_layers_and_match_eager_bytes(self):
         # The reusable pack builder is the same on both paths. CUDA comm is
         # stubbed only because this test exercises CPU storage ownership.

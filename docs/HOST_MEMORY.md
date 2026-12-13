@@ -50,6 +50,17 @@ rebuilds the entry. Native original source/fallback remains available. No
 automatic failed-workload retry is added. CPU exact-byte/forward and ownership
 tests pass; real GPU throughput/capacity are unverified. Unset the flag and
 restart to roll back; the original off policy and math defaults are unchanged.
+
+Independent `H3_HOST_QWEN_RELEASE_VISION=1` requires compact mode and releases
+only the vision CPU pack once an explicit CUDA event confirms H2D completion.
+Its layout metadata and existing GPU buffer still serve subsequent reference
+images in that session. A new session without a GPU buffer rebuilds CPU sources
+from the original parameters if needed; failures propagate without retry.
+This targets ~2GiB of transient pinned allocator reserve during the 50 language
+layers, without changing source Parameters or tensor values. CPU tests execute
+the real visual forward twice, check original parameter identity, and verify
+that a failed completion fence cannot release sources. GPU timing/capacity are
+pending. The flag defaults to off; unset it and restart to roll back.
 `H3_HOST_RECLAIM_IDLE_VAE=1` releases clean idle mapped pages after source
 rebinding and after prepared-pack consuming copy streams have synchronized.
 It preserves the mapping and bytes; later access faults pages back from SSD.

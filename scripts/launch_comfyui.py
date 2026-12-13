@@ -51,6 +51,10 @@ def main():
     if keep_vae not in ('0','1'):raise ValueError('H3_HOST_VAE_KEEP_GPU must be 0 or 1')
     if keep_vae=='1' and profile!='compact':
         raise ValueError('GPU-only VAE cache requires compact host profile')
+    release_visual=os.environ.get('H3_HOST_QWEN_RELEASE_VISION','0')
+    if release_visual not in ('0','1'):raise ValueError('H3_HOST_QWEN_RELEASE_VISION must be 0 or 1')
+    if release_visual=='1' and profile!='compact':
+        raise ValueError('Vision pack release requires compact host profile')
     vae_storage=os.environ.get('H3_HOST_VAE_PACK_STORAGE','inherit')
     source_storage=os.environ.get('H3_HOST_SOURCE_STORAGE','original')
     if vae_storage not in ('inherit','disk') or source_storage not in ('original','file'):

@@ -242,6 +242,8 @@ Qwen和准备VAE packs放SSD；主干整份分配能放进剩余额度才走RAM�
 
 独立compact候选 `H3_HOST_VAE_KEEP_GPU=1` 在成功解码后保留精确GPU分片、释放CPU packs；过大的捐赠缓冲先压缩，双rank同步完成后再交接，预留每卡2GiB分配余量。目标以每卡约2.3GiB常驻显存换掉本机约8GiB CPU锁页预留。CPU字节/forward/失败及租约测试通过，GPU容量与吞吐待验收。默认关闭，不改精度，不增加失败自动重试。
 
+独立 `H3_HOST_QWEN_RELEASE_VISION=1` 在视觉H2D事件完成后释放CPU pack，保留GPU数据及布局供同次其余参考图复用，原参数身份不变。目标降低语言层阶段约2GiB临时锁页预留；CPU实际forward/复用/失败门禁通过，GPU容量及速度待验收。默认关闭，不改精度，不重试工作负载。
+
 ### E108：SSD后备实测补充
 
 文件后备候选06f50f3完成64GiB/no-swap首次764.122秒、热跑294.549秒，匿名内存采样峰值约63.247→46.667GiB。热跑编码159.434、sampler107.655、视频VAE17.895秒，尚未达到低损耗目标；下一轮第5步再次GPU1 Xid13/43/illegal instruction停组。4组短dense Flash/no-LoRA block通过不能替代生产Kitchen/LoRA/streaming验证。新采集器证实三轮非空noise/conditioning一致，成功轮各8步与失败轮前4步有限；两份媒体完整解码通过。同输入重复抽样8帧PSNR21.530dB，音频RMSE0.005296，并非逐值一致；原因未隔离，不能称质量无损。该策略不作为速度默认，无匹配speed或长/高分辨率结果。详见[脱敏完整证据](../validation/E108-ssd-memory.json)。

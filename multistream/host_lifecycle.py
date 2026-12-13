@@ -32,3 +32,13 @@ def discard_private_blocks(blocks):
     return nbytes
 
 
+def release_pack_after_copy(pack,ready):
+    """Keep layout metadata/GPU consumers; free CPU bytes only after H2D ends."""
+    if pack.host is None:return 0
+    ready.synchronize()
+    size=pack.host.numel()*pack.host.element_size()
+    pack.host=None
+    trim_idle_pinned()
+    return size
+
+

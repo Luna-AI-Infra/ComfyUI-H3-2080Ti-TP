@@ -3,7 +3,7 @@
 Original GGUF weights and FP32 math are preserved. No model-manager registration
 of temporary GPU views; original CPU Parameters are restored on every exit.
 """
-import contextlib,copy,functools,threading,time,types,weakref
+import contextlib,copy,functools,os,threading,time,types,weakref
 import torch
 import comfy.model_management as mm
 from .log import log
@@ -143,7 +143,8 @@ def release_completed(entry, session):
         raise RuntimeError('Cannot release Qwen packs before copy streams close')
     if CACHE is not entry:
         raise RuntimeError('Qwen cache ownership changed during encoding')
-    released = entry.bytes + (entry.visual_pack.host.numel() if entry.visual_pack else 0)
+    visual=entry.visual_pack
+    released = entry.bytes + (visual.host.numel() if visual and visual.host is not None else 0)
     CACHE = None
     entry.packs = []
     entry.visual_pack = None
@@ -180,11 +181,20 @@ class Session:
         else:value=value.to(out_dtype)
         return native(value).reshape(*input.shape,-1).to(dtype=out_dtype)
     def visual(self,original,*args,**kwargs):
-        if self.entry.visual_pack is None:self.entry.visual_pack=Pack(module_items(self.transformer.visual))
+        policy=os.environ.get('H3_HOST_QWEN_RELEASE_VISION','0')
+        if policy not in ('0','1'):raise ValueError('H3_HOST_QWEN_RELEASE_VISION must be 0 or 1')
+        if policy=='1' and not compact():raise ValueError('Vision pack release requires compact host profile')
+        if self.entry.visual_pack is None or (self.visual_buffer is None and self.entry.visual_pack.host is None):
+            self.entry.visual_pack=Pack(module_items(self.transformer.visual))
         pack=self.entry.visual_pack
         if self.visual_buffer is None:
             self.visual_buffer=torch.empty(pack.host.numel(),dtype=torch.uint8,device=self.devices[0])
             with self.copy_event('qwen/vision',self.devices[0],torch.cuda.current_stream(self.devices[0]),pack.host.numel()):self.visual_buffer.copy_(pack.host,non_blocking=True)
+            if policy=='1':
+                from .host_lifecycle import release_pack_after_copy
+                ready=torch.cuda.Event();ready.record(torch.cuda.current_stream(self.devices[0]))
+                self.stats['released_visual_cpu_bytes']=release_pack_after_copy(pack,ready)
+                log.info('[H3 host lifecycle] released Qwen visual CPU pack after H2D: %.3fGiB',self.stats['released_visual_cpu_bytes']/2**30)
         with bind_module(self.transformer.visual,pack.bind(self.visual_buffer)):return original(*args,**kwargs)
     def single(self,index,original,*args,**kwargs):
         mm.throw_exception_if_processing_interrupted()

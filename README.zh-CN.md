@@ -210,6 +210,8 @@ Linux映射刷盘改为释放Python解释器锁的同步 `msync`，保留刷盘�
 
 可选 `H3_HOST_VAE_KEEP_GPU=1` 仅支持compact：成功解码后保留每卡约2.3GiB精确VAE分片，先压缩过大的捐赠缓冲，再释放CPU packs，目标减少本次分配器约8GiB锁页预留。会减少后续采样可用显存；压缩前检查2GiB余量，不捕获/重试分配错误。CPU字节/forward/租约检查通过，完整GPU验收待测；默认关闭，见[主机策略](docs/HOST_MEMORY.md)。
 
+独立 `H3_HOST_QWEN_RELEASE_VISION=1` 在compact视觉pack的H2D事件完成后释放CPU来源，保留GPU字节及布局供本次其余参考图复用，原参数照常恢复。目标减少语言编码阶段约2GiB临时锁页预留。CPU实际forward/复用/失败检查通过，GPU待验收，默认关闭。
+
 ### E108：SSD后备实测补充
 
 文件后备候选06f50f3完成64GiB/no-swap首次764.122秒、热跑294.549秒，匿名内存采样峰值约63.247→46.667GiB。热跑编码159.434、sampler107.655、视频VAE17.895秒，尚未达到低损耗目标；下一轮第5步再次GPU1 Xid13/43/illegal instruction停组。4组短dense Flash/no-LoRA block通过不能替代生产Kitchen/LoRA/streaming验证。新采集器证实三轮非空noise/conditioning一致，成功轮各8步与失败轮前4步有限；两份媒体完整解码通过。同输入重复抽样8帧PSNR21.530dB，音频RMSE0.005296，并非逐值一致；原因未隔离，不能称质量无损。该策略不作为速度默认，无匹配speed或长/高分辨率结果。详见[脱敏完整证据](docs/validation/E108-ssd-memory.json)。
