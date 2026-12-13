@@ -31,6 +31,13 @@ class MemoryTests(unittest.TestCase):
             self.assertEqual(M.select_pack_storage(report,'disk'),'disk')
         with self.assertRaises(ValueError):M.select_pack_storage({},'invalid')
 
+    def test_lifecycle_auto_respects_available_memory_and_explicit_override(self):
+        for total,available,expected in [(256,200,'speed'),(256,80,'compact'),(128,100,'compact'),(64,56,'compact'),(160,128,'speed'),(None,None,'compact')]:
+            report=dict(effective_total_bytes=None if total is None else total*G,effective_available_bytes=None if available is None else available*G)
+            self.assertEqual(M.select_lifecycle(report,'auto'),expected)
+            self.assertEqual(M.select_lifecycle(report,'speed'),'speed')
+            self.assertEqual(M.select_lifecycle(report,'compact'),'compact')
+
     def fixture(self,folder,membership='0::/parent/child'):
         p=Path(folder)/'proc';c=Path(folder)/'cgroup';(p/'self').mkdir(parents=True)
         (p/'meminfo').write_text('MemTotal: 67108864 kB\nMemAvailable: 58720256 kB\n')

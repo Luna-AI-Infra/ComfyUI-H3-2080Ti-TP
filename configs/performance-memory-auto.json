@@ -1,0 +1,24 @@
+{
+  "environment": {
+    "H3_TP_INTERNAL_OUTPUT": "original",
+    "H3_TP_DIAGNOSTIC_SYNC": "0",
+    "H3_TP_FC2_GEMM": "sm75_tuned",
+    "H3_TP_SWIGLU_FUSION": "joint",
+    "H3_KITCHEN_SHARED_KV": "1",
+    "H3_KITCHEN_KERNEL_PLAN": "offset",
+    "H3_VAE_FFN_ACCUM": "fp16",
+    "H3_HOST_MEMORY_PROFILE": "auto",
+    "H3_HOST_PACK_STORAGE": "pinned",
+    "H3_HOST_VAE_PACK_STORAGE": "inherit",
+    "H3_HOST_SOURCE_STORAGE": "original",
+    "H3_HOST_VAE_KEEP_GPU": "0",
+    "H3_HOST_QWEN_RELEASE_VISION": "0",
+    "H3_HOST_VAE_SEGMENTED": "0"
+  },
+  "comfyui_args": [
+    "--preview-method", "none", "--reserve-vram", "15",
+    "--disable-dynamic-vram", "--disable-cuda-malloc",
+    "--fp32-unet", "--fp32-text-enc", "--fp32-vae",
+    "--use-pytorch-cross-attention"
+  ]
+}

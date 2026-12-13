@@ -225,3 +225,22 @@ Linux映射刷盘改为释放Python解释器锁的同步 `msync`，保留刷盘�
 ### 实验性VAE分段锁页缓冲（仅CPU验证）
 
 `H3_HOST_VAE_SEGMENTED=1`，默认0；要求 `H3_HOST_MEMORY_PROFILE=compact`、`H3_HOST_PACK_STORAGE=pinned`、`H3_HOST_VAE_PACK_STORAGE=inherit`。更改后重启。将CPU权重分为不超过1GiB的2幂锁页块，在原copy stream上复制至原连续GPU布局，保持dtype、计算与GPU驻留策略，不新增磁盘回退。按已测两pack大小，块申请总计4.515GiB，替代原8GiB取整，理论省3.485GiB；这是字节预算，尚未实测GPU allocator/E2E。CPU已覆盖实际Pack构建/绑定、跨块字段、forward一致、重复复制、所有权和失败传播；新增H2D调用的速度影响、真实64GB和无权重回读待GPU验收。关闭设0并重启。外部诊断需遍历pack.host.chunks，不再假设CPU pack是单Tensor；GPU pack仍连续。
+
+## 内存配置与旧版兼容
+
+原默认启动入口、性能/精度设置、参考工作流及GPU驻留/分组/槽位保持原开源版口径。故障定位使用的降功率、固定分组属于实验，不写入公开预设。VAE额外GPU驻留默认关闭，自动模式也不会启用此前未通过重复验收的GPU缓存。
+
+按有效内存（含容器/服务限额）自动选择主机生命周期，可显式使用：
+
+```bash
+python scripts/launch_comfyui.py --comfyui /path/to/ComfyUI --config configs/performance-memory-auto.json
+```
+
+| 启动时有效内存 | 自动策略 | 说明 |
+|---|---|---|
+| 总量至少160GiB且可用至少128GiB | speed | 保留原权重/缓存生命周期 |
+| 64GB、128GB、其他内存繁忙或预算未知环境 | compact | 有界Qwen CPU缓冲、释放私有VAE冗余副本及阶段缓存；不是容量保证 |
+
+此预设保持锁页RAM packs、原CPU VAE来源及原GPU策略；不自动启用SSD映射、额外VAE显存常驻、视觉提前释放或VAE分段缓冲。全RAM仍需足够容量，尚未证明64GB零回读/无速度损失；已完成的64GiB实验显式使用原VAE文件后备，不能套用为此新RAM预设的验收。禁用swap也不阻止checkpoint mmap文件页回读。
+
+手动配置请复制JSON，把H3_HOST_MEMORY_PROFILE设为speed或compact。performance-memory-register.json显式选择锁页注册；performance-memory-ssd.json须提供scratch路径才使用磁盘后备。H3_HOST_VAE_SEGMENTED=1及H3_HOST_QWEN_RELEASE_VISION=1仍是独立、默认关闭且仅CPU验收的选项，启用前阅读HOST_MEMORY.md。JSON环境项覆盖继承的环境变量，需覆盖时编辑自己的JSON，切换后重启。恢复旧版行为使用configs/performance.json，并在新进程取消实验H3_HOST_*环境变量。预设不改驱动、功率或其他服务。

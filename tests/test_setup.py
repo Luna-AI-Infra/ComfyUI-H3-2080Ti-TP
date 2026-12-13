@@ -22,6 +22,18 @@ def script(name):
 
 
 class SetupTests(unittest.TestCase):
+    def test_auto_memory_preset_preserves_original_gpu_and_math_policy(self):
+        old=json.loads((ROOT/'configs/performance.json').read_text())
+        new=json.loads((ROOT/'configs/performance-memory-auto.json').read_text())
+        self.assertEqual(new['comfyui_args'],old['comfyui_args'])
+        self.assertTrue(all(new['environment'][k]==v for k,v in old['environment'].items()))
+        env=new['environment']
+        self.assertEqual(env['H3_HOST_MEMORY_PROFILE'],'auto')
+        self.assertEqual(env['H3_HOST_PACK_STORAGE'],'pinned')
+        self.assertEqual(env['H3_HOST_SOURCE_STORAGE'],'original')
+        for key in ('H3_HOST_VAE_KEEP_GPU','H3_HOST_QWEN_RELEASE_VISION','H3_HOST_VAE_SEGMENTED'):
+            self.assertEqual(env[key],'0')
+
     def test_segmented_policy_rejects_invalid_combinations_before_torch(self):
         launcher=script('launch_comfyui')
         for profile,storage,flag,vae in [('speed','pinned','1','inherit'),('compact','pinned','bad','inherit'),('compact','disk','1','inherit'),('compact','pinned','1','disk')]:

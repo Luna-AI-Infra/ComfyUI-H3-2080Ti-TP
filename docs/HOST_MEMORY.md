@@ -308,3 +308,22 @@ differences and subjective quality remain separate and unresolved. See
 ### Experimental segmented VAE host packs (CPU validation only)
 
 `H3_HOST_VAE_SEGMENTED=1` (default `0`) requires `H3_HOST_MEMORY_PROFILE=compact`, `H3_HOST_PACK_STORAGE=pinned`, and `H3_HOST_VAE_PACK_STORAGE=inherit`. Restart to change it. CPU packs use power-of-two pinned chunks of at most 1GiB, copied into the original contiguous GPU layout on the existing copy stream. Tensor dtypes, computation, GPU residency and precision options are unchanged; no disk fallback is added. For the measured two pack sizes, requested chunk bytes total 4.515GiB instead of an 8GiB power-of-two allocator request, a potential 3.485GiB saving. This is size accounting, not measured GPU allocator/E2E performance. CPU tests exercise actual Pack construction/binding, cross-chunk fields, forward parity, repeated copies, ownership and failure propagation. More H2D calls may affect performance; GPU acceptance and physical-64GB/no-reread validation remain pending. Disable with `H3_HOST_VAE_SEGMENTED=0` and restart. Generic diagnostics must iterate `pack.host.chunks` rather than assuming a single CPU Tensor; GPU packs stay contiguous.
+
+## Memory presets and compatibility
+
+The original default launcher preset, performance math settings, reference workflows and GPU residency/group/slot settings are retained. Do not copy reduced-power or fixed-group diagnostic settings from a fault investigation into a normal setup. The default VAE GPU-retention policy is off, matching the original release; the failed experimental cache is never selected automatically.
+
+To select host lifecycle from effective RAM, including inherited container/service limits, explicitly use:
+
+```bash
+python scripts/launch_comfyui.py --comfyui /path/to/ComfyUI --config configs/performance-memory-auto.json
+```
+
+| Effective memory at startup | Auto host lifecycle | Notes |
+|---|---|---|
+| Total at least 160GiB and available at least 128GiB | speed | Original source/cache lifetime |
+| 64GB, 128GB, busy larger hosts, or unknown budget | compact | Bounded Qwen CPU packs, private VAE source release and phase cleanup; not a certified capacity limit |
+
+The auto preset keeps pinned RAM packs, original CPU VAE sources and the original GPU policy. It does not auto-enable SSD mappings, GPU VAE retention, vision early release or segmented VAE packs. Keeping sources in RAM still needs enough memory: 64GB without weight rereads or a throughput penalty is not certified. The completed 64GiB experiment used explicit file-backed original VAE sources, so its result cannot be attributed to this new RAM-only preset. Model checkpoint mmap/page-cache reads may still occur even with swap disabled.
+
+For manual control, copy the preset and set `H3_HOST_MEMORY_PROFILE` to `speed` or `compact`. Select `performance-memory-register.json` only to opt into registered-host allocation, or `performance-memory-ssd.json` with explicit scratch paths to opt into disk storage. Experimental `H3_HOST_VAE_SEGMENTED=1` and `H3_HOST_QWEN_RELEASE_VISION=1` remain independent, default-off CPU-validated options; review HOST_MEMORY.md before enabling. Config environment entries take precedence over inherited environment variables; edit a copied JSON for overrides. Restart after changing policy. To restore the original release behavior, select `configs/performance.json` in a fresh process with experimental H3_HOST_* variables unset. Presets do not alter driver, power limits or unrelated services.
