@@ -3,13 +3,28 @@
 Disk mode changes storage and transfer scheduling, not tensor values/dtypes.
 Each mapping is private to this process; it is not a persistent cache format.
 """
-import mmap,os,shutil,sys,tempfile,weakref,threading,math
+import ctypes,mmap,os,shutil,sys,tempfile,weakref,threading,math
 from pathlib import Path
 import torch
 
 _mappings={}
 _ram_bytes=0
 _ram_lock=threading.RLock()
+_msync=None
+
+
+def _sync_mapping(address,nbytes):
+    """Linux MS_SYNC with the GIL released so monitoring stays responsive."""
+    global _msync
+    if _msync is None:
+        fn=ctypes.CDLL(None,use_errno=True).msync
+        fn.argtypes=[ctypes.c_void_p,ctypes.c_size_t,ctypes.c_int]
+        fn.restype=ctypes.c_int
+        _msync=fn
+    # Linux defines MS_SYNC as 4. This path only handles our Linux mappings.
+    if _msync(address,nbytes,4):
+        error=ctypes.get_errno()
+        raise OSError(error,os.strerror(error))
 
 
 def _release_ram(nbytes):
@@ -86,15 +101,20 @@ def flush(tensor,start=0,stop=None):
     row=_mappings.get(id(tensor))
     if row is None:return
     stop=tensor.numel() if stop is None else stop
+    if not 0<=start<=stop<=tensor.numel():
+        raise ValueError('flush range must be within the mapped tensor')
+    if start==stop:return
     begin=start//mmap.ALLOCATIONGRANULARITY*mmap.ALLOCATIONGRANULARITY
-    if stop>begin:row[1].flush(begin,stop-begin)
+    # The strong tensor argument keeps its mapping alive until msync returns.
+    # CPython 3.11 mmap.flush holds the GIL across this potentially long I/O.
+    _sync_mapping(tensor.data_ptr()+begin,stop-begin)
 
 
 def reclaim(tensor):
     """Drop idle clean file pages, only AFTER all consuming copy streams close."""
     row=_mappings.get(id(tensor))
     if row is None:return False
-    row[1].flush()
+    flush(tensor)
     row[1].madvise(mmap.MADV_DONTNEED)
     fd=os.open(row[2],os.O_RDONLY)
     try:os.posix_fadvise(fd,0,0,os.POSIX_FADV_DONTNEED)

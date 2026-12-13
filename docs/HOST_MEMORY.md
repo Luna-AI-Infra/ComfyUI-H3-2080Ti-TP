@@ -26,6 +26,13 @@ flushes during cold preparation. CPU fixture byte/identity and failed-write
 transaction tests passed; real-checkpoint I/O timing and GPU integration are
 pending. Batch mode can retain more dirty pages temporarily and is not a
 measured speed or capacity guarantee. Unset it to roll back.
+Linux flush uses a typed `ctypes.CDLL` `msync(MS_SYNC)` call, releasing the GIL
+while retaining synchronous completion and I/O errors. CPython 3.11's original
+`mmap.flush` holds the GIL during `msync`; a large SSD write can starve Python
+monitoring threads. Both source flush modes use the corrected binding, as does
+idle-page reclamation. CPU tests cover file bytes, range validation, pointer
+width, errno propagation and failed-write atomicity. This is a responsiveness
+fix, not permission to increase monitoring timeouts or a proven speed gain.
 `H3_HOST_RECLAIM_IDLE_VAE=1` releases clean idle mapped pages after source
 rebinding and after prepared-pack consuming copy streams have synchronized.
 It preserves the mapping and bytes; later access faults pages back from SSD.

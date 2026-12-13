@@ -1,5 +1,5 @@
 """CPU byte parity, padding and mapping lifetimes; no CUDA initialization."""
-import gc,importlib,os,sys,tempfile,types,unittest
+import ctypes,errno,gc,importlib,os,sys,tempfile,types,unittest
 from pathlib import Path
 from unittest.mock import patch
 try:import torch
@@ -60,6 +60,30 @@ class HostPackTests(unittest.TestCase):
             group=actual.groups([(0,2)])[0];bound=group.bind(group.host)
             self.assertTrue(torch.equal(bound[1].fc1.weight,make(1).fc1.weight))
             del actual,group,bound;gc.collect();self.assertFalse(list(Path(folder).iterdir()))
+
+    def test_flush_validates_range_and_propagates_io_failure(self):
+        with tempfile.TemporaryDirectory() as folder:
+            x=self.H.allocate(8192,storage='disk',directory=folder)
+            with patch.object(self.H,'_sync_mapping') as sync:
+                for start,stop in [(-1,10),(10,9),(0,8193)]:
+                    with self.assertRaises(ValueError):self.H.flush(x,start,stop)
+                self.H.flush(x,123,123);sync.assert_not_called()
+                self.H.flush(x,5000,6000)
+                sync.assert_called_once_with(x.data_ptr()+4096,1904)
+            def failed(*args):
+                ctypes.set_errno(errno.EIO);return -1
+            with patch.object(self.H,'_msync',side_effect=failed):
+                with self.assertRaises(OSError) as error:self.H.flush(x)
+                self.assertEqual(error.exception.errno,errno.EIO)
+
+    def test_native_sync_binding_releases_gil_and_uses_pointer_width(self):
+        with tempfile.TemporaryDirectory() as folder:
+            x=self.H.allocate(4096,storage='disk',directory=folder)
+            x.fill_(29);self.H.flush(x)
+            self.assertEqual(next(Path(folder).glob('*.bin')).read_bytes(),bytes([29])*4096)
+            fn=self.H._msync
+            self.assertFalse(fn._flags_ & ctypes._FUNCFLAG_PYTHONAPI)
+            self.assertEqual(fn.argtypes,[ctypes.c_void_p,ctypes.c_size_t,ctypes.c_int])
 
     def test_metadata_pass_reads_values_only_once(self):
         calls=[]
